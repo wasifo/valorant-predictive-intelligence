@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -m py_compile config.py src/database.py src/scraper.py src/ingest.py src/elo.py src/features.py src/train.py src/evaluate.py src/predict.py src/pipeline.py src/data_loader.py run_pipeline.py notebooks/exploration.py)",
+      "Bash(\"C:/Users/mahin/Desktop/val-pred-test/.env.example\":*)",
+      "Bash(\"C:/Users/mahin/Desktop/val-pred-test/README.md\":*)",
+      "Bash(pip install:*)",
+      "Bash(python -c \":*)",
+      "Bash(taskkill /F /IM streamlit.exe)",
+      "Bash(taskkill /F /FI \"WINDOWTITLE eq streamlit*\")",
+      "Bash(streamlit run:*)",
+      "Bash(taskkill /F /IM python.exe /FI \"WINDOWTITLE eq streamlit*\")",
+      "Bash(taskkill /F /FI \"COMMANDLINE eq *streamlit*\")",
+      "Bash(netstat -ano)",
+      "Bash(findstr :8501)"
+    ]
+  }
+}

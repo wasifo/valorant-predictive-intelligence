@@ -1,0 +1,609 @@
+{
+  "pipeline_status": "READY",
+  "pipeline_message": "Update complete with 1 warning(s)",
+  "bootstrap_done": true,
+  "last_update": "2026-03-30T02:55:46",
+  "last_train": "2026-03-30T00:51:06",
+  "last_predict": "2026-03-30T03:14:07",
+  "last_model": "logistic",
+  "counts": {
+    "matches": 1129,
+    "maps": 2431,
+    "teams": 586,
+    "players": 2553,
+    "feature_rows": 1129,
+    "predictions": 42
+  },
+  "last_update_details": {
+    "started_at": "2026-03-30T02:55:20.867691",
+    "new_matches": 0,
+    "elo_ok": false,
+    "feature_rows": 1129,
+    "train": {
+      "trained": false,
+      "reason": "Model is 0d old (threshold 7d) \u2014 skipping"
+    },
+    "predictions": 0,
+    "errors": [
+      "elo partial failure"
+    ]
+  },
+  "logs": [
+    {
+      "ts": "2026-03-30T03:14:07",
+      "action": "predict",
+      "status": "success",
+      "details": "42 predictions saved"
+    },
+    {
+      "ts": "2026-03-30T03:05:51",
+      "action": "predict",
+      "status": "success",
+      "details": "42 predictions saved"
+    },
+    {
+      "ts": "2026-03-30T02:55:54",
+      "action": "predict",
+      "status": "skipped",
+      "details": "No upcoming matches found on VLR.gg"
+    },
+    {
+      "ts": "2026-03-30T02:55:46",
+      "action": "update_pipeline",
+      "status": "partial",
+      "details": "new=0 feat=1129 pred=0 err=['elo partial failure']"
+    },
+    {
+      "ts": "2026-03-30T02:55:46",
+      "action": "predict",
+      "status": "skipped",
+      "details": "No upcoming matches found on VLR.gg"
+    },
+    {
+      "ts": "2026-03-30T02:55:16",
+      "action": "predict",
+      "status": "skipped",
+      "details": "No upcoming matches found on VLR.gg"
+    },
+    {
+      "ts": "2026-03-30T02:55:15",
+      "action": "predict",
+      "status": "skipped",
+      "details": "No upcoming matches found on VLR.gg"
+    },
+    {
+      "ts": "2026-03-30T02:32:49",
+      "action": "predict",
+      "status": "skipped",
+      "details": "No upcoming matches found on VLR.gg"
+    },
+    {
+      "ts": "2026-03-30T02:31:22",
+      "action": "predict",
+      "status": "skipped",
+      "details": "No upcoming matches found on VLR.gg"
+    },
+    {
+      "ts": "2026-03-30T02:31:09",
+      "action": "update_pipeline",
+      "status": "partial",
+      "details": "new=0 feat=1129 pred=0 err=['elo partial failure']"
+    },
+    {
+      "ts": "2026-03-30T02:31:09",
+      "action": "predict",
+      "status": "skipped",
+      "details": "No upcoming matches found on VLR.gg"
+    },
+    {
+      "ts": "2026-03-30T02:28:26",
+      "action": "predict",
+      "status": "skipped",
+      "details": "No upcoming matches found on VLR.gg"
+    },
+    {
+      "ts": "2026-03-30T02:28:13",
+      "action": "predict",
+      "status": "skipped",
+      "details": "No upcoming matches found on VLR.gg"
+    },
+    {
+      "ts": "2026-03-30T02:28:03",
+      "action": "update_pipeline",
+      "status": "partial",
+      "details": "new=0 feat=1129 pred=0 err=['elo partial failure']"
+    },
+    {
+      "ts": "2026-03-30T02:28:03",
+      "action": "predict",
+      "status": "skipped",
+      "details": "No upcoming matches found on VLR.gg"
+    },
+    {
+      "ts": "2026-03-30T02:27:16",
+      "action": "predict",
+      "status": "skipped",
+      "details": "No upcoming matches found on VLR.gg"
+    },
+    {
+      "ts": "2026-03-30T02:27:14",
+      "action": "predict",
+      "status": "skipped",
+      "details": "No upcoming matches found on VLR.gg"
+    },
+    {
+      "ts": "2026-03-30T00:55:09",
+      "action": "predict",
+      "status": "skipped",
+      "details": "No upcoming matches found on VLR.gg"
+    },
+    {
+      "ts": "2026-03-30T00:54:56",
+      "action": "predict",
+      "status": "skipped",
+      "details": "No upcoming matches found on VLR.gg"
+    },
+    {
+      "ts": "2026-03-30T00:54:54",
+      "action": "predict",
+      "status": "skipped",
+      "details": "No upcoming matches found on VLR.gg"
+    },
+    {
+      "ts": "2026-03-30T00:54:24",
+      "action": "update_pipeline",
+      "status": "partial",
+      "details": "new=0 feat=1129 pred=0 err=['elo partial failure']"
+    },
+    {
+      "ts": "2026-03-30T00:54:23",
+      "action": "predict",
+      "status": "skipped",
+      "details": "No upcoming matches found on VLR.gg"
+    },
+    {
+      "ts": "2026-03-30T00:51:08",
+      "action": "auto_init",
+      "status": "success",
+      "details": "System is READY"
+    },
+    {
+      "ts": "2026-03-30T00:51:08",
+      "action": "predict",
+      "status": "success",
+      "details": "0 predictions generated"
+    },
+    {
+      "ts": "2026-03-30T00:51:08",
+      "action": "predict",
+      "status": "skipped",
+      "details": "No upcoming matches found on VLR.gg"
+    },
+    {
+      "ts": "2026-03-30T00:51:06",
+      "action": "train",
+      "status": "success",
+      "details": "logistic"
+    },
+    {
+      "ts": "2026-03-30T00:51:06",
+      "action": "train",
+      "status": "success",
+      "details": "best=logistic ll=0.6285 acc=65.9%"
+    },
+    {
+      "ts": "2026-03-30T00:50:59",
+      "action": "features",
+      "status": "success",
+      "details": "1129 rows"
+    },
+    {
+      "ts": "2026-03-30T00:50:45",
+      "action": "elo",
+      "status": "success",
+      "details": "Overall + map Elo recomputed"
+    },
+    {
+      "ts": "2026-03-30T00:50:44",
+      "action": "auto_init",
+      "status": "success",
+      "details": "Backfill complete: 1153 matches, 29/30 events OK"
+    },
+    {
+      "ts": "2026-03-30T00:50:44",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2025_champions: 90 new matches (total so far: 1129)"
+    },
+    {
+      "ts": "2026-03-30T00:47:36",
+      "action": "backfill",
+      "status": "started",
+      "details": "(30/30) vct_2025_champions"
+    },
+    {
+      "ts": "2026-03-30T00:47:36",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2025_cn_league: 4 new matches (total so far: 1043)"
+    },
+    {
+      "ts": "2026-03-30T00:47:26",
+      "action": "backfill",
+      "status": "started",
+      "details": "(29/30) vct_2025_cn_league"
+    },
+    {
+      "ts": "2026-03-30T00:47:26",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2025_pacific_league: 47 new matches (total so far: 1039)"
+    },
+    {
+      "ts": "2026-03-30T00:45:51",
+      "action": "backfill",
+      "status": "started",
+      "details": "(28/30) vct_2025_pacific_league"
+    },
+    {
+      "ts": "2026-03-30T00:45:51",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2025_emea_league: 44 new matches (total so far: 999)"
+    },
+    {
+      "ts": "2026-03-30T00:44:19",
+      "action": "backfill",
+      "status": "started",
+      "details": "(27/30) vct_2025_emea_league"
+    },
+    {
+      "ts": "2026-03-30T00:44:19",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2025_americas_league: 31 new matches (total so far: 957)"
+    },
+    {
+      "ts": "2026-03-30T00:43:15",
+      "action": "backfill",
+      "status": "started",
+      "details": "(26/30) vct_2025_americas_league"
+    },
+    {
+      "ts": "2026-03-30T00:43:15",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2025_masters_toronto: 7 new matches (total so far: 931)"
+    },
+    {
+      "ts": "2026-03-30T00:42:58",
+      "action": "backfill",
+      "status": "started",
+      "details": "(25/30) vct_2025_masters_toronto"
+    },
+    {
+      "ts": "2026-03-30T00:42:58",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2025_masters_bangkok: 46 new matches (total so far: 924)"
+    },
+    {
+      "ts": "2026-03-30T00:41:17",
+      "action": "backfill",
+      "status": "started",
+      "details": "(24/30) vct_2025_masters_bangkok"
+    },
+    {
+      "ts": "2026-03-30T00:41:17",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2025_kickoff_cn: 14 new matches (total so far: 878)"
+    },
+    {
+      "ts": "2026-03-30T00:40:45",
+      "action": "backfill",
+      "status": "started",
+      "details": "(23/30) vct_2025_kickoff_cn"
+    },
+    {
+      "ts": "2026-03-30T00:40:45",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2025_kickoff_pacific: 7 new matches (total so far: 866)"
+    },
+    {
+      "ts": "2026-03-30T00:40:29",
+      "action": "backfill",
+      "status": "started",
+      "details": "(22/30) vct_2025_kickoff_pacific"
+    },
+    {
+      "ts": "2026-03-30T00:40:29",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2025_kickoff_emea: 168 new matches (total so far: 859)"
+    },
+    {
+      "ts": "2026-03-30T00:34:24",
+      "action": "backfill",
+      "status": "started",
+      "details": "(21/30) vct_2025_kickoff_emea"
+    },
+    {
+      "ts": "2026-03-30T00:34:24",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2025_kickoff_americas: 5 new matches (total so far: 695)"
+    },
+    {
+      "ts": "2026-03-30T00:34:11",
+      "action": "backfill",
+      "status": "started",
+      "details": "(20/30) vct_2025_kickoff_americas"
+    },
+    {
+      "ts": "2026-03-30T00:34:11",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2024_champions_london: 33 new matches (total so far: 690)"
+    },
+    {
+      "ts": "2026-03-30T00:33:54",
+      "action": "ingest",
+      "status": "success",
+      "details": "178 new matches"
+    },
+    {
+      "ts": "2026-03-30T00:32:58",
+      "action": "train",
+      "status": "success",
+      "details": "best=random_forest ll=0.6665 acc=59.1%"
+    },
+    {
+      "ts": "2026-03-30T00:32:24",
+      "action": "features",
+      "status": "success",
+      "details": "658 rows"
+    },
+    {
+      "ts": "2026-03-30T00:32:09",
+      "action": "backfill",
+      "status": "started",
+      "details": "(19/30) vct_2024_champions_london"
+    },
+    {
+      "ts": "2026-03-30T00:32:09",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2024_masters_shanghai: 33 new matches (total so far: 657)"
+    },
+    {
+      "ts": "2026-03-30T00:31:30",
+      "action": "elo",
+      "status": "error",
+      "details": "UNIQUE constraint failed: elo_ratings.team_id, elo_ratings.date, elo_ratings.map_name"
+    },
+    {
+      "ts": "2026-03-30T00:30:35",
+      "action": "backfill",
+      "status": "started",
+      "details": "(18/30) vct_2024_masters_shanghai"
+    },
+    {
+      "ts": "2026-03-30T00:30:34",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2024_cn_league: 47 new matches (total so far: 623)"
+    },
+    {
+      "ts": "2026-03-30T00:28:55",
+      "action": "backfill",
+      "status": "started",
+      "details": "(17/30) vct_2024_cn_league"
+    },
+    {
+      "ts": "2026-03-30T00:28:55",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2024_pacific_league: 6 new matches (total so far: 576)"
+    },
+    {
+      "ts": "2026-03-30T00:28:40",
+      "action": "backfill",
+      "status": "started",
+      "details": "(16/30) vct_2024_pacific_league"
+    },
+    {
+      "ts": "2026-03-30T00:28:40",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2024_emea_league: 33 new matches (total so far: 570)"
+    },
+    {
+      "ts": "2026-03-30T00:27:27",
+      "action": "backfill",
+      "status": "started",
+      "details": "(15/30) vct_2024_emea_league"
+    },
+    {
+      "ts": "2026-03-30T00:27:27",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2024_americas_league: 34 new matches (total so far: 537)"
+    },
+    {
+      "ts": "2026-03-30T00:25:56",
+      "action": "backfill",
+      "status": "started",
+      "details": "(14/30) vct_2024_americas_league"
+    },
+    {
+      "ts": "2026-03-30T00:25:56",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2024_masters_madrid: 83 new matches (total so far: 503)"
+    },
+    {
+      "ts": "2026-03-30T00:23:02",
+      "action": "backfill",
+      "status": "started",
+      "details": "(13/30) vct_2024_masters_madrid"
+    },
+    {
+      "ts": "2026-03-30T00:23:02",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2024_kickoff_cn: 33 new matches (total so far: 426)"
+    },
+    {
+      "ts": "2026-03-30T00:21:41",
+      "action": "backfill",
+      "status": "started",
+      "details": "(12/30) vct_2024_kickoff_cn"
+    },
+    {
+      "ts": "2026-03-30T00:21:41",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2024_kickoff_pacific: 38 new matches (total so far: 393)"
+    },
+    {
+      "ts": "2026-03-30T00:20:09",
+      "action": "backfill",
+      "status": "started",
+      "details": "(11/30) vct_2024_kickoff_pacific"
+    },
+    {
+      "ts": "2026-03-30T00:20:09",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2024_kickoff_emea: 90 new matches (total so far: 355)"
+    },
+    {
+      "ts": "2026-03-30T00:16:57",
+      "action": "backfill",
+      "status": "started",
+      "details": "(10/30) vct_2024_kickoff_emea"
+    },
+    {
+      "ts": "2026-03-30T00:16:57",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2024_kickoff_americas: 38 new matches (total so far: 265)"
+    },
+    {
+      "ts": "2026-03-30T00:15:26",
+      "action": "backfill",
+      "status": "started",
+      "details": "(9/30) vct_2024_kickoff_americas"
+    },
+    {
+      "ts": "2026-03-30T00:15:26",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2023_champions_la: 111 new matches (total so far: 227)"
+    },
+    {
+      "ts": "2026-03-30T00:11:45",
+      "action": "backfill",
+      "status": "started",
+      "details": "(8/30) vct_2023_champions_la"
+    },
+    {
+      "ts": "2026-03-30T00:11:44",
+      "action": "backfill",
+      "status": "error",
+      "details": "vct_2023_masters_tokyo: 404 Client Error: Not Found for url: https://www.vlr.gg/event/matches/1198/?series_id=all"
+    },
+    {
+      "ts": "2026-03-30T00:11:43",
+      "action": "backfill",
+      "status": "started",
+      "details": "(7/30) vct_2023_masters_tokyo"
+    },
+    {
+      "ts": "2026-03-30T00:11:43",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2022_champions_istanbul: 7 new matches (total so far: 118)"
+    },
+    {
+      "ts": "2026-03-30T00:11:27",
+      "action": "backfill",
+      "status": "started",
+      "details": "(6/30) vct_2022_champions_istanbul"
+    },
+    {
+      "ts": "2026-03-30T00:11:27",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2022_stage2_masters_copenhagen: 6 new matches (total so far: 111)"
+    },
+    {
+      "ts": "2026-03-30T00:11:12",
+      "action": "backfill",
+      "status": "started",
+      "details": "(5/30) vct_2022_stage2_masters_copenhagen"
+    },
+    {
+      "ts": "2026-03-30T00:11:12",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2022_stage1_masters_reykjavik: 7 new matches (total so far: 105)"
+    },
+    {
+      "ts": "2026-03-30T00:10:56",
+      "action": "backfill",
+      "status": "started",
+      "details": "(4/30) vct_2022_stage1_masters_reykjavik"
+    },
+    {
+      "ts": "2026-03-30T00:10:56",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2021_champions_berlin: 31 new matches (total so far: 98)"
+    },
+    {
+      "ts": "2026-03-30T00:09:53",
+      "action": "backfill",
+      "status": "started",
+      "details": "(3/30) vct_2021_champions_berlin"
+    },
+    {
+      "ts": "2026-03-30T00:09:53",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2021_stage3_masters_berlin: 59 new matches (total so far: 67)"
+    },
+    {
+      "ts": "2026-03-30T00:07:57",
+      "action": "backfill",
+      "status": "started",
+      "details": "(2/30) vct_2021_stage3_masters_berlin"
+    },
+    {
+      "ts": "2026-03-30T00:07:57",
+      "action": "backfill",
+      "status": "success",
+      "details": "vct_2021_stage2_masters_reykjavik: 1 new matches (total so far: 14)"
+    },
+    {
+      "ts": "2026-03-30T00:07:55",
+      "action": "backfill",
+      "status": "started",
+      "details": "(1/30) vct_2021_stage2_masters_reykjavik"
+    },
+    {
+      "ts": "2026-03-30T00:07:54",
+      "action": "auto_init",
+      "status": "started",
+      "details": "DB empty \u2014 running full historical backfill"
+    },
+    {
+      "ts": "2026-03-30T00:07:54",
+      "action": "scheduler",
+      "status": "started",
+      "details": "Bootstrap check"
+    }
+  ]
+}
