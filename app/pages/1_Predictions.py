@@ -12,18 +12,27 @@ from __future__ import annotations
 
 import sys
 import threading
+from datetime import timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(ROOT))
-
-from datetime import datetime, timezone
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 import config
+from app.prediction_utils import (
+    apply_prediction_filters,
+    event_options as prediction_event_options,
+    format_local_match_time,
+    format_match_eta,
+    load_predictions,
+    local_today,
+    local_timezone_label,
+    predictions_age_hours,
+)
 from app.styles import inject_css, page_header, section_label, status_badge
 
 # ── page config ───────────────────────────────────────────────────────────────
@@ -43,24 +52,8 @@ STALE_HOURS = 4   # predictions older than this are considered stale
 #  HELPERS
 # ─────────────────────────────────────────────────────────────────────────────
 
-PRED_PATH = Path(config.DATA_CLEAN) / "predictions_latest.csv"
-
-
 def _load_predictions() -> pd.DataFrame:
-    if not PRED_PATH.exists():
-        return pd.DataFrame()
-    try:
-        return pd.read_csv(PRED_PATH)
-    except Exception:
-        return pd.DataFrame()
-
-
-def _predictions_age_hours() -> float | None:
-    """Hours since predictions_latest.csv was last modified. None if file missing."""
-    if not PRED_PATH.exists():
-        return None
-    mtime = datetime.fromtimestamp(PRED_PATH.stat().st_mtime, tz=timezone.utc)
-    return (datetime.now(tz=timezone.utc) - mtime).total_seconds() / 3600
+    return load_predictions(parse_features=True)
 
 
 def _model_ready() -> bool:
@@ -80,7 +73,7 @@ def _confidence_label(prob: float) -> tuple[str, str]:
 #  AUTO-REFRESH: regenerate if stale (background thread)
 # ─────────────────────────────────────────────────────────────────────────────
 
-age_hours = _predictions_age_hours()
+age_hours = predictions_age_hours()
 is_stale  = (age_hours is None) or (age_hours > STALE_HOURS)
 
 if "pred_bg_started" not in st.session_state and is_stale and _model_ready():
@@ -92,6 +85,11 @@ if "pred_bg_started" not in st.session_state and is_stale and _model_ready():
         st.session_state["pred_bg_done"] = True
 
     threading.Thread(target=_bg_predict, daemon=True).start()
+
+
+predictions_df = _load_predictions()
+event_options = prediction_event_options(predictions_df)
+today_local = local_today()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -115,8 +113,34 @@ with st.sidebar:
     st.markdown("**Filters**")
     min_conf = st.slider(
         "Min. confidence (%)", min_value=50, max_value=95, value=50, step=5,
+        key="pred_min_conf",
     )
-    show_features = st.checkbox("Show supporting stats", value=True)
+    event_filter = st.selectbox("Event", event_options, index=0, key="pred_event_filter")
+    date_filter_mode = st.radio("Date filter", ["Preset", "Exact Date", "Date Range"], key="pred_date_mode")
+
+    if date_filter_mode == "Preset":
+        date_preset = st.selectbox(
+            "Preset",
+            ["All Dates", "Today", "Next 7 Days", "This Month"],
+            index=0,
+            key="pred_date_preset",
+        )
+        exact_date = today_local
+        date_range = (today_local, today_local + timedelta(days=6))
+    elif date_filter_mode == "Exact Date":
+        exact_date = st.date_input("Match date", value=today_local, key="pred_exact_date")
+        date_preset = "All Dates"
+        date_range = (today_local, today_local + timedelta(days=6))
+    else:
+        date_range = st.date_input(
+            "Match date range",
+            value=(today_local, today_local + timedelta(days=6)),
+            key="pred_date_range",
+        )
+        date_preset = "All Dates"
+        exact_date = today_local
+
+    show_features = st.checkbox("Show supporting stats", value=True, key="pred_show_features")
 
     st.markdown("<hr style='border-color:rgba(255,255,255,0.06);'>", unsafe_allow_html=True)
 
@@ -137,6 +161,7 @@ with st.sidebar:
 
     if age_hours is not None:
         st.caption(f"Last generated: {age_hours:.1f}h ago")
+    st.caption(f"Times shown in {local_timezone_label()}")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -196,8 +221,6 @@ if btn_reload:
 #  DISPLAY
 # ─────────────────────────────────────────────────────────────────────────────
 
-predictions_df = _load_predictions()
-
 if predictions_df.empty:
     st.markdown(
         """
@@ -215,21 +238,22 @@ if predictions_df.empty:
         unsafe_allow_html=True,
     )
 else:
-    # Apply confidence filter
-    def _max_prob(row):
-        pa = float(row.get("team_a_win_prob", 0.5))
-        return max(pa, 1 - pa)
-
-    filtered = predictions_df[
-        predictions_df.apply(_max_prob, axis=1) >= (min_conf / 100.0)
-    ].copy()
+    filtered, active_date_label, filter_bits = apply_prediction_filters(
+        predictions_df,
+        min_conf=min_conf,
+        event_filter=event_filter,
+        date_filter_mode=date_filter_mode,
+        date_preset=date_preset,
+        exact_date=exact_date,
+        date_range=date_range,
+    )
 
     if filtered.empty:
-        st.info(f"No predictions meet the {min_conf}% confidence threshold. Lower the slider.")
+        st.info(f"No predictions match the current filters ({' · '.join(filter_bits)}).")
     else:
         section_label(
-            f"{len(filtered)} predictions · ≥{min_conf}% confidence · "
-            + (f"generated {age_hours:.0f}h ago" if age_hours else "")
+            f"{len(filtered)} matches · {' · '.join(filter_bits)}"
+            + (f" · generated {age_hours:.0f}h ago" if age_hours else "")
         )
         st.markdown("<div style='margin-top:0.5rem;'></div>", unsafe_allow_html=True)
 
@@ -238,19 +262,23 @@ else:
             team_b = str(row.get("team_b", "Team B"))
             prob_a = float(row.get("team_a_win_prob", 0.5))
             prob_b = 1.0 - prob_a
-            model  = str(row.get("model_used", "elo"))
-            elo_a  = row.get("elo_a", None)
-            elo_b  = row.get("elo_b", None)
+            model = str(row.get("model_used", "elo"))
+            elo_a = row.get("elo_a", None)
+            elo_b = row.get("elo_b", None)
+            event_name = str(row.get("_event_name", "")).strip()
+            stage_name = str(row.get("event_series") or row.get("stage") or "").strip()
+            match_dt = row.get("_match_dt_local", pd.NaT)
+            local_time_text = format_local_match_time(match_dt)
+            eta_text = format_match_eta(match_dt, row.get("status", ""))
 
             conf_label, conf_status = _confidence_label(prob_a)
-            conf_badge  = status_badge(conf_label, conf_status)
+            conf_badge = status_badge(conf_label, conf_status)
             winner_prob = max(prob_a, prob_b)
             pct_a = f"{prob_a*100:.1f}%"
             pct_b = f"{prob_b*100:.1f}%"
             a_bold = "font-weight:700; color:#ff4655;" if prob_a >= prob_b else "color:#8888aa;"
             b_bold = "font-weight:700; color:#00d4ff;" if prob_b > prob_a else "color:#8888aa;"
 
-            # Elo row
             elo_html = ""
             if elo_a and elo_b:
                 try:
@@ -265,21 +293,51 @@ else:
                 except Exception:
                     pass
 
-            # Key features
+            meta_parts = []
+            if stage_name and stage_name != event_name:
+                meta_parts.append(stage_name)
+            if local_time_text:
+                meta_parts.append(local_time_text)
+            if eta_text:
+                meta_parts.append(eta_text)
+            meta_html = ""
+            if event_name or meta_parts:
+                meta_html = (
+                    '<div style="margin-top:0.45rem;">'
+                    + (
+                        f'<div style="font-size:0.84rem; color:#e8e8f5;">{event_name}</div>'
+                        if event_name else ""
+                    )
+                    + (
+                        '<div style="font-family:\'Share Tech Mono\',monospace; font-size:0.74rem; '
+                        'color:#8888aa; margin-top:0.2rem;">'
+                        + " &nbsp;·&nbsp; ".join(meta_parts)
+                        + "</div>"
+                        if meta_parts else ""
+                    )
+                    + "</div>"
+                )
+
             kf = row.get("key_features", {})
             feats_html = ""
             if show_features and isinstance(kf, dict) and kf:
                 parts = []
                 if "win_rate_last_5_a" in kf and "win_rate_last_5_b" in kf:
-                    parts.append(
-                        f"WR-5: <b style='color:#ff4655;'>{kf['win_rate_last_5_a']*100:.0f}%</b>"
-                        f" vs <b style='color:#00d4ff;'>{kf['win_rate_last_5_b']*100:.0f}%</b>"
-                    )
+                    wr_a = kf.get("win_rate_last_5_a")
+                    wr_b = kf.get("win_rate_last_5_b")
+                    if pd.notna(wr_a) and pd.notna(wr_b):
+                        parts.append(
+                            f"WR-5: <b style='color:#ff4655;'>{wr_a*100:.0f}%</b>"
+                            f" vs <b style='color:#00d4ff;'>{wr_b*100:.0f}%</b>"
+                        )
                 if "avg_acs_a" in kf and "avg_acs_b" in kf:
-                    parts.append(
-                        f"ACS: <b style='color:#ff4655;'>{kf['avg_acs_a']:.0f}</b>"
-                        f" vs <b style='color:#00d4ff;'>{kf['avg_acs_b']:.0f}</b>"
-                    )
+                    acs_a = kf.get("avg_acs_a")
+                    acs_b = kf.get("avg_acs_b")
+                    if pd.notna(acs_a) and pd.notna(acs_b):
+                        parts.append(
+                            f"ACS: <b style='color:#ff4655;'>{acs_a:.0f}</b>"
+                            f" vs <b style='color:#00d4ff;'>{acs_b:.0f}</b>"
+                        )
                 if parts:
                     feats_html = (
                         '<div style="font-size:0.76rem; color:#8888aa; margin-top:0.3rem;">'
@@ -318,6 +376,7 @@ else:
                         <span style="font-family:'Share Tech Mono',monospace; font-size:0.88rem;
                                      color:#00d4ff; min-width:44px; text-align:right;">{pct_b}</span>
                     </div>
+                    {meta_html}
                     {elo_html}
                     {feats_html}
                 </div>
@@ -325,7 +384,6 @@ else:
                 unsafe_allow_html=True,
             )
 
-        # ── Confidence distribution chart ──────────────────────────────────────
         st.markdown("<div style='margin-top:1.5rem;'></div>", unsafe_allow_html=True)
         section_label("Confidence Distribution")
 
@@ -349,12 +407,14 @@ else:
         )
         st.plotly_chart(fig, use_container_width=True)
 
-        # ── Raw table ──────────────────────────────────────────────────────────
         with st.expander("Raw predictions table"):
             disp = filtered.copy()
             for col in ["team_a_win_prob", "team_b_win_prob"]:
                 if col in disp.columns:
                     disp[col] = disp[col].map("{:.1%}".format)
+            drop_cols = [col for col in disp.columns if col.startswith("_")]
             if "key_features" in disp.columns:
-                disp = disp.drop(columns=["key_features"])
+                drop_cols.append("key_features")
+            if drop_cols:
+                disp = disp.drop(columns=drop_cols, errors="ignore")
             st.dataframe(disp, use_container_width=True, hide_index=True)

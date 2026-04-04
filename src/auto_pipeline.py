@@ -24,6 +24,7 @@ import pandas as pd
 
 import config
 from config import PipelineStatus
+from src.ml_dependencies import MLDependencyError, ensure_ml_dependencies_ready
 from src import state
 
 # ── thresholds ────────────────────────────────────────────────────────────────
@@ -65,6 +66,16 @@ def _ensure_schema() -> None:
     """Create the SQLite schema if it doesn't exist yet."""
     from src.database import initialize_db
     initialize_db()
+
+
+def _ml_dependency_error() -> str | None:
+    try:
+        ensure_ml_dependencies_ready()
+    except MLDependencyError as exc:
+        msg = str(exc)
+        state.add_log("ml_dependencies", "error", msg)
+        return msg
+    return None
 
 
 # ── full historical backfill ──────────────────────────────────────────────────
@@ -235,6 +246,11 @@ def _run_features_train_predict() -> None:
     except Exception as exc:
         state.add_log("features", "error", str(exc))
 
+    dep_error = _ml_dependency_error()
+    if dep_error:
+        state.set_pipeline_status(PipelineStatus.ERROR, dep_error)
+        return
+
     # ── Train ─────────────────────────────────────────────────────────────────
     state.set_pipeline_status(PipelineStatus.TRAINING, "Training prediction model…")
     tr = train_if_needed(force=True)
@@ -328,9 +344,15 @@ def update_pipeline(
         results["errors"].append(f"features: {e}")
         _log(f"  ERROR: {e}")
 
+    dep_error = _ml_dependency_error()
+
     # ── Train ─────────────────────────────────────────────────────────────────
     _log("── Step 4/5  Checking model …")
-    if retrain:
+    if dep_error:
+        results["errors"].append(f"ml_dependencies: {dep_error}")
+        results["train"] = {"trained": False, "reason": dep_error}
+        _log(f"  ERROR: {dep_error}")
+    elif retrain:
         try:
             state.set_pipeline_status(PipelineStatus.TRAINING)
             tr = train_if_needed(force=force_retrain)
@@ -346,14 +368,17 @@ def update_pipeline(
 
     # ── Predict ───────────────────────────────────────────────────────────────
     _log("── Step 5/5  Generating predictions …")
-    try:
-        state.set_pipeline_status(PipelineStatus.GENERATING_PREDICTIONS)
-        pred_df = generate_predictions()
-        results["predictions"] = len(pred_df)
-        _log(f"  {results['predictions']} predictions saved.")
-    except Exception as e:
-        results["errors"].append(f"predict: {e}")
-        _log(f"  ERROR: {e}")
+    if dep_error:
+        _log("  Skipped because the ML dependency check failed.")
+    else:
+        try:
+            state.set_pipeline_status(PipelineStatus.GENERATING_PREDICTIONS)
+            pred_df = generate_predictions()
+            results["predictions"] = len(pred_df)
+            _log(f"  {results['predictions']} predictions saved.")
+        except Exception as e:
+            results["errors"].append(f"predict: {e}")
+            _log(f"  ERROR: {e}")
 
     # ── Finalise ──────────────────────────────────────────────────────────────
     status = "success" if not results["errors"] else "partial"
@@ -390,6 +415,10 @@ def train_if_needed(force: bool = False) -> dict:
 
     if not feat_path.exists():
         return {"trained": False, "reason": "No feature matrix — run Build Features first"}
+
+    dep_error = _ml_dependency_error()
+    if dep_error:
+        return {"trained": False, "reason": dep_error}
 
     # Load feature matrix and check volume
     try:
@@ -463,6 +492,11 @@ def generate_predictions() -> pd.DataFrame:
         state.add_log("predict", "skipped", "No trained model")
         return pd.DataFrame()
 
+    dep_error = _ml_dependency_error()
+    if dep_error:
+        state.add_log("predict", "error", dep_error)
+        return pd.DataFrame()
+
     try:
         from src.predict import predict_from_vlr_upcoming
         ok, txt, df = _capture(predict_from_vlr_upcoming)
@@ -476,7 +510,8 @@ def generate_predictions() -> pd.DataFrame:
         df.to_csv(out_dir / "predictions_latest.csv", index=False)
 
         state.set_last_predict(len(df))
-        state.add_log("predict", "success", f"{len(df)} predictions saved")
+        unique_events = int(df["event"].nunique()) if "event" in df.columns else 0
+        state.add_log("predict", "success", f"{len(df)} predictions saved across {unique_events} events")
         return df
     except Exception as e:
         state.add_log("predict", "error", str(e))

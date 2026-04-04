@@ -18,6 +18,7 @@ from src.database import db_conn
 from src.elo import get_current_elo, win_probability_from_elo
 from src.features import _team_features, _load_matches, _load_elo_snapshots, _load_player_stats, _load_rosters, _encode_stage
 from src.ingest import team_id_from_name
+from src.ml_dependencies import ensure_ml_dependencies_ready
 from src.train import load_model
 
 
@@ -66,6 +67,7 @@ def predict_match(
 
     # ── ML model ─────────────────────────────────────────────────────────────
     if use_model:
+        ensure_ml_dependencies_ready()
         try:
             bundle = load_model()
             feats  = _build_prediction_features(a_id, b_id, stage, bo_type, elo_a, elo_b)
@@ -104,11 +106,22 @@ def predict_upcoming(matches: list[dict], verbose: bool = True) -> pd.DataFrame:
         "match_date",
         "match_time",
         "match_datetime",
+        "match_eta",
         "date_label",
         "event",
+        "event_raw",
         "event_series",
+        "event_tier",
+        "event_region",
+        "event_status",
+        "event_date_range",
+        "event_start_date",
+        "event_end_date",
+        "event_url",
         "stage",
         "status",
+        "schedule_page",
+        "schedule_page_url",
     )
     rows = []
     for m in matches:
@@ -125,13 +138,35 @@ def predict_upcoming(matches: list[dict], verbose: bool = True) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def predict_from_vlr_upcoming() -> pd.DataFrame:
+def predict_from_vlr_upcoming(
+    pages: int | None = None,
+    bust_cache: bool = True,
+) -> pd.DataFrame:
     """
-    Scrapes the first page of upcoming matches on VLR.gg and predicts outcomes.
+    Scrapes upcoming matches on VLR.gg and predicts outcomes.
     """
     from src.scraper import VLRScraper
     scraper = VLRScraper()
-    upcoming = scraper.get_upcoming_match_stubs(pages=1, bust_cache=True)
+    upcoming = scraper.get_upcoming_match_stubs(pages=pages, bust_cache=bust_cache)
+    report = scraper.get_last_upcoming_report()
+
+    if report:
+        print(
+            "[predict] Scrape coverage: "
+            f"{report.get('matches_scraped', 0)} matches across "
+            f"{report.get('unique_event_count', 0)} event(s)."
+        )
+        if report.get("fetch_source_counts"):
+            print(f"[predict] Fetch sources: {report['fetch_source_counts']}")
+        if report.get("found_major_vct_events"):
+            print(
+                "[predict] Major VCT events in schedule scrape: "
+                + ", ".join(report["found_major_vct_events"])
+            )
+        for warning in report.get("warnings", []):
+            print(f"[predict][warn] {warning}")
+        print(f"[predict] Scrape report saved to {scraper.UPCOMING_REPORT_PATH}")
+
     print(f"[predict] Parsed {len(upcoming)} upcoming match candidates from VLR.gg.")
 
     usable = [m for m in upcoming if _is_usable_upcoming_match(m)]

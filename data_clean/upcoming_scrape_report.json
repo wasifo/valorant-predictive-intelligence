@@ -1,0 +1,172 @@
+{
+  "blank_event_count": 0,
+  "catalog_event_count": 52,
+  "counts_by_region": {
+    "Americas": 1,
+    "Brazil": 1,
+    "China": 1,
+    "DACH": 1,
+    "EMEA": 1,
+    "France": 1,
+    "Japan": 1,
+    "Korea": 1,
+    "LATAM North": 1,
+    "LATAM South": 1,
+    "North America": 1,
+    "Oceania": 1,
+    "Pacific": 1,
+    "Southeast Asia": 1,
+    "Spain": 1,
+    "T\u00fcrkiye": 1
+  },
+  "counts_by_tier": {
+    "Challengers": 7,
+    "Game Changers": 5,
+    "VCT": 4
+  },
+  "duplicate_match_ids": [],
+  "expected_major_regions": [
+    "Americas",
+    "China",
+    "EMEA",
+    "Pacific"
+  ],
+  "expected_major_vct_events": [
+    "VCT 2026: Americas Stage 1",
+    "VCT 2026: China Stage 1",
+    "VCT 2026: EMEA Stage 1",
+    "VCT 2026: Pacific Stage 1"
+  ],
+  "fetch_log": [
+    {
+      "bust_cache": true,
+      "cache_file": "/Users/mahin/Desktop/valorant-predictive-intelligence/data_raw/html_cache/f4a5cbd5f499573ce2c592e928a55e63.html",
+      "fetched_at_utc": "2026-04-04T20:16:41.949733+00:00",
+      "source": "network",
+      "url": "https://www.vlr.gg/matches"
+    },
+    {
+      "bust_cache": true,
+      "cache_file": "/Users/mahin/Desktop/valorant-predictive-intelligence/data_raw/html_cache/a7453335a6862a4c978f10497e97c895.html",
+      "fetched_at_utc": "2026-04-04T20:16:43.730576+00:00",
+      "source": "network",
+      "url": "https://www.vlr.gg/matches/?page=2"
+    },
+    {
+      "bust_cache": true,
+      "cache_file": "/Users/mahin/Desktop/valorant-predictive-intelligence/data_raw/html_cache/66e948e70387da3dd2ee5596407b192c.html",
+      "fetched_at_utc": "2026-04-04T20:16:45.491491+00:00",
+      "source": "network",
+      "url": "https://www.vlr.gg/matches/?page=3"
+    },
+    {
+      "bust_cache": true,
+      "cache_file": "/Users/mahin/Desktop/valorant-predictive-intelligence/data_raw/html_cache/f54b33a464fda7d1fe025dd6804a6e12.html",
+      "fetched_at_utc": "2026-04-04T20:16:47.242455+00:00",
+      "source": "network",
+      "url": "https://www.vlr.gg/matches/?page=4"
+    },
+    {
+      "bust_cache": true,
+      "cache_file": "/Users/mahin/Desktop/valorant-predictive-intelligence/data_raw/html_cache/39123be18929a85ef8834f3544703b20.html",
+      "fetched_at_utc": "2026-04-04T20:16:49.003179+00:00",
+      "source": "network",
+      "url": "https://www.vlr.gg/matches/?page=5"
+    },
+    {
+      "bust_cache": true,
+      "cache_file": "/Users/mahin/Desktop/valorant-predictive-intelligence/data_raw/html_cache/8d949fd7ac0ee6a6987fb3360c22e270.html",
+      "fetched_at_utc": "2026-04-04T20:16:50.767966+00:00",
+      "source": "network",
+      "url": "https://www.vlr.gg/events"
+    }
+  ],
+  "fetch_source_counts": {
+    "network": 6
+  },
+  "found_major_regions": [
+    "Americas",
+    "China",
+    "EMEA",
+    "Pacific"
+  ],
+  "found_major_vct_events": [
+    "VCT 2026: Americas Stage 1",
+    "VCT 2026: China Stage 1",
+    "VCT 2026: EMEA Stage 1",
+    "VCT 2026: Pacific Stage 1"
+  ],
+  "matches_scraped": 226,
+  "missing_datetime_count": 0,
+  "missing_major_regions": [],
+  "missing_major_vct_events": [],
+  "missing_match_date_count": 0,
+  "schedule_pages": [
+    {
+      "cache_file": "/Users/mahin/Desktop/valorant-predictive-intelligence/data_raw/html_cache/f4a5cbd5f499573ce2c592e928a55e63.html",
+      "candidate_cards": 50,
+      "deduped_cards": 47,
+      "fetch_source": "network",
+      "page": 1,
+      "parsed_cards": 47,
+      "url": "https://www.vlr.gg/matches"
+    },
+    {
+      "cache_file": "/Users/mahin/Desktop/valorant-predictive-intelligence/data_raw/html_cache/a7453335a6862a4c978f10497e97c895.html",
+      "candidate_cards": 50,
+      "deduped_cards": 50,
+      "fetch_source": "network",
+      "page": 2,
+      "parsed_cards": 50,
+      "url": "https://www.vlr.gg/matches/?page=2"
+    },
+    {
+      "cache_file": "/Users/mahin/Desktop/valorant-predictive-intelligence/data_raw/html_cache/66e948e70387da3dd2ee5596407b192c.html",
+      "candidate_cards": 50,
+      "deduped_cards": 50,
+      "fetch_source": "network",
+      "page": 3,
+      "parsed_cards": 50,
+      "url": "https://www.vlr.gg/matches/?page=3"
+    },
+    {
+      "cache_file": "/Users/mahin/Desktop/valorant-predictive-intelligence/data_raw/html_cache/f54b33a464fda7d1fe025dd6804a6e12.html",
+      "candidate_cards": 50,
+      "deduped_cards": 50,
+      "fetch_source": "network",
+      "page": 4,
+      "parsed_cards": 50,
+      "url": "https://www.vlr.gg/matches/?page=4"
+    },
+    {
+      "cache_file": "/Users/mahin/Desktop/valorant-predictive-intelligence/data_raw/html_cache/39123be18929a85ef8834f3544703b20.html",
+      "candidate_cards": 29,
+      "deduped_cards": 29,
+      "fetch_source": "network",
+      "page": 5,
+      "parsed_cards": 29,
+      "url": "https://www.vlr.gg/matches/?page=5"
+    }
+  ],
+  "scraped_at_utc": "2026-04-04T20:16:50.883717+00:00",
+  "unique_event_count": 16,
+  "unique_events": [
+    "Challengers 2026: DACH Evolution Stage 2",
+    "Challengers 2026: France Revolution Stage 2",
+    "Challengers 2026: Japan Split 1",
+    "Challengers 2026: Korea WDG Split 1",
+    "Challengers 2026: North America ACE Stage 2",
+    "Challengers 2026: Spain Rising Stage 3",
+    "Challengers 2026: T\u00fcrkiye Birlik Stage 2",
+    "Game Changers 2026: Brazil Stage 1",
+    "Game Changers 2026: LATAM North Stage 1",
+    "Game Changers 2026: LATAM South Stage 1",
+    "Game Changers 2026: Oceania Split 1",
+    "Game Changers 2026: Southeast Asia Split 1",
+    "VCT 2026: Americas Stage 1",
+    "VCT 2026: China Stage 1",
+    "VCT 2026: EMEA Stage 1",
+    "VCT 2026: Pacific Stage 1"
+  ],
+  "warnings": []
+}

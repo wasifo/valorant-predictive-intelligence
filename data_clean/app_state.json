@@ -1,10 +1,10 @@
 {
   "pipeline_status": "READY",
-  "pipeline_message": "Update complete with 1 warning(s)",
+  "pipeline_message": "Up to date",
   "bootstrap_done": true,
-  "last_update": "2026-03-30T02:55:46",
+  "last_update": "2026-04-04T20:21:21",
   "last_train": "2026-03-30T00:51:06",
-  "last_predict": "2026-03-30T03:14:07",
+  "last_predict": "2026-04-04T20:21:21",
   "last_model": "logistic",
   "counts": {
     "matches": 1129,
@@ -12,23 +12,81 @@
     "teams": 586,
     "players": 2553,
     "feature_rows": 1129,
-    "predictions": 42
+    "predictions": 38
   },
   "last_update_details": {
-    "started_at": "2026-03-30T02:55:20.867691",
+    "started_at": "2026-04-04T20:20:42.238778",
     "new_matches": 0,
-    "elo_ok": false,
+    "elo_ok": true,
     "feature_rows": 1129,
     "train": {
       "trained": false,
       "reason": "Model is 0d old (threshold 7d) \u2014 skipping"
     },
-    "predictions": 0,
-    "errors": [
-      "elo partial failure"
-    ]
+    "predictions": 38,
+    "errors": []
   },
   "logs": [
+    {
+      "ts": "2026-04-04T20:21:21",
+      "action": "update_pipeline",
+      "status": "success",
+      "details": "new=0 feat=1129 pred=38 err=[]"
+    },
+    {
+      "ts": "2026-04-04T20:21:21",
+      "action": "predict",
+      "status": "success",
+      "details": "38 predictions saved"
+    },
+    {
+      "ts": "2026-04-04T19:30:14",
+      "action": "predict",
+      "status": "success",
+      "details": "39 predictions saved"
+    },
+    {
+      "ts": "2026-04-04T19:28:18",
+      "action": "update_pipeline",
+      "status": "success",
+      "details": "new=0 feat=1129 pred=40 err=[]"
+    },
+    {
+      "ts": "2026-04-04T19:28:18",
+      "action": "predict",
+      "status": "success",
+      "details": "40 predictions saved"
+    },
+    {
+      "ts": "2026-04-04T19:27:34",
+      "action": "scheduler",
+      "status": "started",
+      "details": "Bootstrap check"
+    },
+    {
+      "ts": "2026-04-04T19:26:01",
+      "action": "scheduler",
+      "status": "started",
+      "details": "Bootstrap check"
+    },
+    {
+      "ts": "2026-04-04T19:24:26",
+      "action": "scheduler",
+      "status": "started",
+      "details": "Bootstrap check"
+    },
+    {
+      "ts": "2026-04-04T19:08:11",
+      "action": "predict",
+      "status": "error",
+      "details": "\nXGBoost Library (libxgboost.dylib) could not be loaded.\nLikely causes:\n  * OpenMP runtime is not installed\n    - vcomp140.dll or libgomp-1.dll for Windows\n    - libomp.dylib for Mac OSX\n    - libgomp.so for Linux and other UNIX-like OSes\n    Mac OSX users: Run `brew install libomp` to install OpenMP runtime.\n\n  * You are running 32-bit Python on a 64-bit OS\n\nError message(s): [\"dlopen(/Users/mahin/Desktop/valorant-predictive-intelligence/.venv/lib/python3.14/site-packages/xgboost/lib/libxgboost.dylib, 0x0006): Library not loaded: @rpath/libomp.dylib\\n  Referenced from: <1A0D8152-BF46-3BE0-B65"
+    },
+    {
+      "ts": "2026-04-04T19:06:25",
+      "action": "scheduler",
+      "status": "started",
+      "details": "Bootstrap check"
+    },
     {
       "ts": "2026-03-30T03:14:07",
       "action": "predict",

@@ -22,6 +22,23 @@ from pathlib import Path
 # Allow imports from project root
 sys.path.insert(0, str(Path(__file__).parent))
 
+from src.ml_dependencies import (  # noqa: E402
+    MLDependencyError,
+    ensure_entrypoint_runtime_environment,
+    ensure_ml_dependencies_ready,
+)
+
+
+ensure_entrypoint_runtime_environment()
+
+
+def _require_ml_dependencies() -> None:
+    try:
+        ensure_ml_dependencies_ready()
+    except MLDependencyError as exc:
+        print(exc, file=sys.stderr)
+        raise SystemExit(1) from exc
+
 
 def cmd_init(args):
     from src.pipeline import ingest_vct_history
@@ -54,11 +71,13 @@ def cmd_features(args):
 
 
 def cmd_train(args):
+    _require_ml_dependencies()
     from src.train import train_all
     train_all()
 
 
 def cmd_evaluate(args):
+    _require_ml_dependencies()
     from src.evaluate import evaluate_model, feature_importance, calibration_analysis
     evaluate_model()
     feature_importance(top_n=15)
@@ -66,14 +85,17 @@ def cmd_evaluate(args):
 
 
 def cmd_predict(args):
+    _require_ml_dependencies()
     from src.predict import predict_match
     predict_match(args.team_a, args.team_b,
                   stage=args.stage, bo_type=args.bo, verbose=True)
 
 
 def cmd_predict_upcoming(args):
+    _require_ml_dependencies()
     from src.predict import predict_from_vlr_upcoming
-    df = predict_from_vlr_upcoming()
+    pages = None if args.pages == 0 else args.pages
+    df = predict_from_vlr_upcoming(pages=pages, bust_cache=not args.use_cache)
     if not df.empty:
         import config
         out = Path(config.DATA_CLEAN) / "predictions_latest.csv"
@@ -88,6 +110,7 @@ def cmd_update(args):
 
 
 def cmd_full(args):
+    _require_ml_dependencies()
     from src.pipeline import run_full_pipeline
     run_full_pipeline(recent_pages=args.pages, retrain=True, predict_upcoming_matches=True)
 
@@ -148,7 +171,18 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--bo",    type=int, default=3, dest="bo")
 
     # predict-upcoming
-    sub.add_parser("predict-upcoming", help="Predict upcoming VLR matches")
+    s = sub.add_parser("predict-upcoming", help="Predict upcoming VLR matches")
+    s.add_argument(
+        "--pages",
+        type=int,
+        default=0,
+        help="Schedule pages to scrape (0 = auto-discover all visible schedule pages)",
+    )
+    s.add_argument(
+        "--use-cache",
+        action="store_true",
+        help="Reuse cached HTML instead of forcing a fresh schedule fetch",
+    )
 
     # update
     s = sub.add_parser("update", help="Ingest + Elo + features (no retrain)")

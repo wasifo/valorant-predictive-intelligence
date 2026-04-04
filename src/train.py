@@ -22,10 +22,10 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, log_loss, accuracy_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
-from xgboost import XGBClassifier
 
 import config
 from src.features import load_feature_matrix, get_feature_cols, EXCLUDE_COLS  # noqa: F401
+from src.ml_dependencies import ensure_ml_dependencies_ready
 
 
 # ── walk-forward CV ───────────────────────────────────────────────────────────
@@ -93,6 +93,9 @@ def make_random_forest() -> RandomForestClassifier:
 
 
 def make_xgboost() -> Pipeline:
+    ensure_ml_dependencies_ready()
+    from xgboost import XGBClassifier
+
     xgb = XGBClassifier(
         n_estimators=400,
         max_depth=5,
@@ -120,6 +123,8 @@ MODELS: dict[str, Any] = {
 
 
 def train_all(df: pd.DataFrame | None = None) -> dict[str, dict]:
+    ensure_ml_dependencies_ready()
+
     if df is None:
         df = load_feature_matrix()
 
@@ -198,6 +203,8 @@ def _save_model(model, name: str, feature_cols: list[str], results: dict) -> Non
 
 
 def load_model() -> dict:
+    ensure_ml_dependencies_ready()
+
     path = Path(config.MODELS_DIR) / "best_model.pkl"
     if not path.exists():
         raise FileNotFoundError("No trained model found. Run train_all() first.")
