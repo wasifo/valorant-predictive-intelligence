@@ -1,5 +1,5 @@
 """
-Data Update Page — one-click pipeline control with live logs.
+Pipeline Control — data ingestion, feature rebuild, training, prediction.
 
 All pipeline work is delegated to src.auto_pipeline.update_pipeline()
 which handles ingest → elo → features → train → predict in a single call.
@@ -20,13 +20,15 @@ import pandas as pd
 import streamlit as st
 
 import config
+from app.sidebar_nav import render_sidebar_navigation
+from app.prediction_utils import predictions_age_hours
 from app.styles import inject_css, page_header, section_label, status_badge
 from src import state
 
 # ── page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
-    page_title="Data Update · VAL INTEL",
-    page_icon="🔄",
+    page_title="Pipeline Control · VAL INTEL",
+    page_icon="⚙️",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -59,23 +61,27 @@ def _scalar(sql: str, default=0):
     return v if v is not None else default
 
 
+def _load_pipeline_audit() -> dict:
+    try:
+        from src.scrape_audit import build_pipeline_audit_report
+        return build_pipeline_audit_report()
+    except Exception:
+        return {}
+
+
+def _counter_frame(counter: dict, label: str, value_label: str) -> pd.DataFrame:
+    if not counter:
+        return pd.DataFrame(columns=[label, value_label])
+    rows = [{label: key, value_label: value} for key, value in counter.items()]
+    return pd.DataFrame(rows).sort_values(value_label, ascending=False).reset_index(drop=True)
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 #  SIDEBAR
 # ─────────────────────────────────────────────────────────────────────────────
 
 with st.sidebar:
-    st.markdown(
-        """
-        <div style="text-align:center; padding:1.2rem 0 1rem;">
-            <div style="font-family:'Rajdhani',sans-serif; font-size:1.6rem;
-                        font-weight:700; letter-spacing:0.12em; color:#ff4655;">
-                ◈ VAL INTEL
-            </div>
-        </div>
-        <hr style="border-color:rgba(255,70,85,0.2);">
-        """,
-        unsafe_allow_html=True,
-    )
+    render_sidebar_navigation("pipeline_control")
 
     st.markdown("**Ingest settings**")
     pages_input = st.number_input(
@@ -98,21 +104,16 @@ with st.sidebar:
 
     st.markdown("<hr style='border-color:rgba(255,255,255,0.06);'>", unsafe_allow_html=True)
 
-    # Scheduler status
-    from src.scheduler import is_running as _sched_running, status as _sched_status
-    sched_ok = _sched_running()
-    st.markdown(
-        f"""
-        <div style="font-size:0.82rem; padding:0.3rem 0;">
-            Scheduler &nbsp;{status_badge("RUNNING" if sched_ok else "STOPPED",
-                                          "ok" if sched_ok else "warn")}
-        </div>
-        <div style="font-size:0.78rem; color:#8888aa; margin-top:0.3rem;">
-            Auto-updates every {_sched_status()['interval_hours']:.0f}h
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    # data freshness trust signal
+    _pred_age = predictions_age_hours()
+    if _pred_age is not None:
+        _fl = "FRESH" if _pred_age < 1 else f"{_pred_age:.0f}h OLD"
+        st.markdown(
+            f'<div style="font-size:0.78rem; color:#8888aa; margin-top:0.4rem;">'
+            f'Predictions &nbsp;{status_badge(_fl, "ok" if _pred_age < 4 else "warn")}'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
 
     st.markdown("<hr style='border-color:rgba(255,255,255,0.06);'>", unsafe_allow_html=True)
     st.caption(f"Last update: {state.last_update_str()}")
@@ -122,7 +123,7 @@ with st.sidebar:
 #  PAGE HEADER
 # ─────────────────────────────────────────────────────────────────────────────
 
-page_header("Data Update", "Pull fresh data · rebuild features · train · predict")
+page_header("Pipeline Control", "Pull fresh data · rebuild features · train · predict")
 
 # ── Live DB stats ─────────────────────────────────────────────────────────────
 total_matches  = _scalar("SELECT COUNT(*) FROM matches WHERE winner_id IS NOT NULL")
@@ -141,7 +142,7 @@ with c3:
 with c4:
     st.markdown(
         f'<div style="margin-top:0.3rem;">'
-        f'{status_badge("Features READY" if feat_ready else "Features MISSING",  "ok" if feat_ready else "warn")}'
+        f'{status_badge("Features READY" if feat_ready else "Features MISSING", "ok" if feat_ready else "warn")}'
         f'</div>',
         unsafe_allow_html=True,
     )
@@ -153,7 +154,10 @@ with c5:
         unsafe_allow_html=True,
     )
 
-st.markdown("<hr style='border-color:rgba(255,255,255,0.06); margin:1.2rem 0;'>", unsafe_allow_html=True)
+st.markdown(
+    "<hr style='border-color:rgba(255,255,255,0.06); margin:1.2rem 0;'>",
+    unsafe_allow_html=True,
+)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -168,23 +172,33 @@ col_full, col_sep, col_ingest, col_elo, col_feat = st.columns([2, 0.1, 1.2, 1.2,
 with col_full:
     btn_full = st.button(
         "⚡ Full Update Pipeline",
-        use_container_width=True,
+        width="stretch",
         help="Ingest → Elo → Features → Train → Predict  (recommended)",
     )
 
 with col_ingest:
-    btn_ingest = st.button("1 · Ingest Only", use_container_width=True)
+    btn_ingest = st.button("1 · Ingest Only",      width="stretch")
 with col_elo:
-    btn_elo = st.button("2 · Recompute Elo", use_container_width=True)
+    btn_elo    = st.button("2 · Recompute Elo",    width="stretch")
 with col_feat:
-    btn_features = st.button("3 · Rebuild Features", use_container_width=True)
+    btn_features = st.button("3 · Rebuild Features", width="stretch")
 
 col_train, col_pred, col_spacer = st.columns([1.2, 1.2, 3.8])
 with col_train:
-    btn_train = st.button("4 · Train Model", use_container_width=True)
+    btn_train = st.button("4 · Train Model",          width="stretch")
 with col_pred:
-    btn_pred = st.button("5 · Generate Predictions", use_container_width=True)
+    btn_pred  = st.button("5 · Generate Predictions", width="stretch")
 
+st.markdown("<div style='margin-top:0.75rem;'></div>", unsafe_allow_html=True)
+
+section_label("Stats Data")
+st.markdown(
+    '<div style="font-size:0.82rem; color:#8888aa; margin-bottom:0.55rem;">'
+    'Re-parse cached completed-match pages to rebuild player, map, and round stats for the Stats Center.'
+    '</div>',
+    unsafe_allow_html=True,
+)
+btn_stats_refresh = st.button("🧠 Refresh Stats Tables", width="stretch")
 st.markdown("<div style='margin-top:0.75rem;'></div>", unsafe_allow_html=True)
 
 
@@ -228,7 +242,6 @@ if btn_full:
 
 # ── Ingest only ───────────────────────────────────────────────────────────────
 elif btn_ingest:
-    from src.auto_pipeline import update_pipeline
     eid = _get_event_id()
 
     with st.status("Ingesting data from VLR.gg…", expanded=True) as s:
@@ -253,6 +266,22 @@ elif btn_ingest:
             state.add_log("ingest", "error", str(e))
             st.error(str(e))
             s.update(label="Ingest failed", state="error")
+    st.rerun()
+
+
+# ── Stats refresh ────────────────────────────────────────────────────────────
+elif btn_stats_refresh:
+    from src.ingest import Ingestor
+
+    with st.status("Refreshing cached match stats…", expanded=True) as refresh_status:
+        result = Ingestor().refresh_completed_stats()
+        refresh_status.update(
+            label=(
+                f"✓ Rebuilt stats for {result.get('refreshed', 0)} match(es)"
+                + (f" · {result.get('failed', 0)} failed" if result.get("failed", 0) else "")
+            ),
+            state="complete" if not result.get("failed", 0) else "error",
+        )
     st.rerun()
 
 
@@ -331,10 +360,104 @@ elif btn_pred:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+#  SCRAPER / DATA AUDIT
+# ─────────────────────────────────────────────────────────────────────────────
+
+st.markdown(
+    "<hr style='border-color:rgba(255,255,255,0.06); margin:1.5rem 0 1rem;'>",
+    unsafe_allow_html=True,
+)
+section_label("Scraper & Data Audit")
+
+audit_report = _load_pipeline_audit()
+if not audit_report:
+    st.info("Audit report unavailable. Generate predictions once to create the latest scrape report.")
+else:
+    schedule_audit = audit_report.get("schedule_scrape", {})
+    dataset_audit = audit_report.get("dataset", {})
+    predictions_audit = audit_report.get("predictions", {})
+    major_presence = audit_report.get("major_region_presence", {})
+
+    a1, a2, a3, a4 = st.columns(4)
+    with a1:
+        st.metric("Schedule Scrape", f"{schedule_audit.get('matches_scraped', 0):,} matches")
+    with a2:
+        st.metric("Completed Dataset", f"{dataset_audit.get('matches_scraped', 0):,} matches")
+    with a3:
+        st.metric("Saved Predictions", f"{predictions_audit.get('matches_scraped', 0):,} rows")
+    with a4:
+        healthy_major_regions = sum(1 for values in major_presence.values() if all(values.values()))
+        st.metric("Major VCT Coverage", f"{healthy_major_regions}/{len(major_presence) or 4}")
+
+    warnings = audit_report.get("warnings", [])
+    if warnings:
+        st.markdown(
+            '<div style="font-size:0.8rem; color:#ffb347; margin:0.6rem 0 0.2rem;">'
+            'Audit warnings</div>',
+            unsafe_allow_html=True,
+        )
+        for warning in warnings[:8]:
+            st.caption(f"• {warning}")
+
+    audit_tab1, audit_tab2, audit_tab3 = st.tabs(
+        ["Region / Tier Coverage", "Major VCT Regions", "Detected Events"]
+    )
+
+    with audit_tab1:
+        region_col, tier_col = st.columns(2)
+        with region_col:
+            region_df = _counter_frame(dataset_audit.get("counts_by_region", {}), "Region", "Completed matches")
+            if region_df.empty:
+                st.info("No region audit data yet.")
+            else:
+                st.dataframe(region_df, width="stretch", hide_index=True)
+        with tier_col:
+            tier_df = _counter_frame(dataset_audit.get("counts_by_tier", {}), "Tier", "Completed matches")
+            if tier_df.empty:
+                st.info("No tier audit data yet.")
+            else:
+                st.dataframe(tier_df, width="stretch", hide_index=True)
+
+        st.markdown("<div style='margin-top:0.75rem;'></div>", unsafe_allow_html=True)
+        pred_region_df = _counter_frame(predictions_audit.get("counts_by_region", {}), "Region", "Prediction rows")
+        if not pred_region_df.empty:
+            st.dataframe(pred_region_df, width="stretch", hide_index=True)
+
+    with audit_tab2:
+        rows = []
+        for region, presence in major_presence.items():
+            rows.append(
+                {
+                    "Region": region,
+                    "Schedule scrape": "Yes" if presence.get("schedule") else "No",
+                    "Completed dataset": "Yes" if presence.get("dataset") else "No",
+                    "Saved predictions": "Yes" if presence.get("predictions") else "No",
+                }
+            )
+        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+
+    with audit_tab3:
+        event_rows = pd.DataFrame(
+            {
+                "Schedule events": pd.Series(schedule_audit.get("event_names_detected", [])),
+                "Dataset events": pd.Series(dataset_audit.get("event_names_detected", [])),
+                "Prediction events": pd.Series(predictions_audit.get("event_names_detected", [])),
+            }
+        )
+        if event_rows.empty:
+            st.info("No detected events yet.")
+        else:
+            st.dataframe(event_rows, width="stretch", hide_index=True)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 #  ACTIVITY LOG
 # ─────────────────────────────────────────────────────────────────────────────
 
-st.markdown("<hr style='border-color:rgba(255,255,255,0.06); margin:1.5rem 0 1rem;'>", unsafe_allow_html=True)
+st.markdown(
+    "<hr style='border-color:rgba(255,255,255,0.06); margin:1.5rem 0 1rem;'>",
+    unsafe_allow_html=True,
+)
 section_label("Activity Log")
 
 logs = state.get_logs(30)
@@ -372,10 +495,15 @@ else:
 #  DATABASE INSPECTOR (tabs)
 # ─────────────────────────────────────────────────────────────────────────────
 
-st.markdown("<hr style='border-color:rgba(255,255,255,0.06); margin:1.5rem 0 1rem;'>", unsafe_allow_html=True)
+st.markdown(
+    "<hr style='border-color:rgba(255,255,255,0.06); margin:1.5rem 0 1rem;'>",
+    unsafe_allow_html=True,
+)
 section_label("Database Inspector")
 
-tab_events, tab_teams, tab_recent = st.tabs(["Matches by Event", "Teams + Elo", "Recent Matches"])
+tab_events, tab_teams, tab_recent = st.tabs(
+    ["Matches by Event", "Teams + Elo", "Recent Matches"]
+)
 
 with tab_events:
     df = _query("""
@@ -386,7 +514,7 @@ with tab_events:
     if df.empty:
         st.info("No data yet.")
     else:
-        st.dataframe(df, use_container_width=True, hide_index=True)
+        st.dataframe(df, width="stretch", hide_index=True)
 
 with tab_teams:
     df = _query("""
@@ -412,7 +540,7 @@ with tab_teams:
     if df.empty:
         st.info("No team data yet.")
     else:
-        st.dataframe(df, use_container_width=True, hide_index=True)
+        st.dataframe(df, width="stretch", hide_index=True)
 
 with tab_recent:
     df = _query("""
@@ -428,4 +556,4 @@ with tab_recent:
         st.info("No data yet.")
     else:
         df["date"] = df["date"].str[:10]
-        st.dataframe(df, use_container_width=True, hide_index=True)
+        st.dataframe(df, width="stretch", hide_index=True)

@@ -84,6 +84,8 @@ def run_full_pipeline(
             if not predictions.empty:
                 out_path = config.DATA_CLEAN / "predictions_latest.csv"
                 predictions.to_csv(out_path, index=False)
+                from src.scrape_audit import save_pipeline_audit_report
+                save_pipeline_audit_report()
                 print(f"\n[pipeline] Predictions saved → {out_path}")
         except Exception as e:
             print(f"[pipeline] Prediction step failed: {e}")

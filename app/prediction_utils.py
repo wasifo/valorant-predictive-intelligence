@@ -53,6 +53,15 @@ def prepare_predictions(df: pd.DataFrame, *, parse_features: bool = False) -> pd
 
     prepared = df.copy()
 
+    if "region" not in prepared.columns and "event_region" in prepared.columns:
+        prepared["region"] = prepared["event_region"]
+    if "event_name" not in prepared.columns and "event" in prepared.columns:
+        prepared["event_name"] = prepared["event"]
+    if "match_status" not in prepared.columns and "status" in prepared.columns:
+        prepared["match_status"] = prepared["status"]
+    if "parsed_datetime" not in prepared.columns and "match_datetime" in prepared.columns:
+        prepared["parsed_datetime"] = prepared["match_datetime"]
+
     if parse_features and "key_features" in prepared.columns:
         prepared["key_features"] = prepared["key_features"].apply(parse_key_features)
 
@@ -282,6 +291,136 @@ def sort_predictions(df: pd.DataFrame) -> pd.DataFrame:
     past = df[past_mask].sort_values("_match_dt_local", ascending=False)
     missing = df[~future_mask & ~past_mask]
     return pd.concat([future, past, missing], ignore_index=True)
+
+
+def match_status_label(row: pd.Series) -> str:
+    """Return LIVE, TODAY, UPCOMING, or COMPLETED for a prediction row."""
+    status = str(row.get("status", "")).strip().lower()
+    if "live" in status:
+        return "LIVE"
+
+    now_local = pd.Timestamp.now(tz=LOCAL_TZ)
+    match_dt = row.get("_match_dt_local")
+    match_date = row.get("_match_date_local")
+    today = local_today()
+
+    if isinstance(match_dt, pd.Timestamp) and not pd.isna(match_dt):
+        delta = match_dt - now_local
+        if abs(delta.total_seconds()) <= LIVE_WINDOW_MINUTES * 60:
+            return "LIVE"
+        if delta.total_seconds() > 0:
+            return "TODAY" if match_dt.date() == today else "UPCOMING"
+        return "COMPLETED"
+
+    if match_date is not None:
+        if match_date == today:
+            return "TODAY"
+        if match_date > today:
+            return "UPCOMING"
+
+    return "UPCOMING"
+
+
+def confidence_reasons(row: pd.Series) -> list[str]:
+    """Return short reason tags for a prediction card."""
+    reasons: list[str] = []
+    prob_a = float(row.get("team_a_win_prob", 0.5))
+    predicted_a_wins = prob_a >= 0.5
+
+    try:
+        elo_diff = row.get("elo_diff")
+        if elo_diff is not None and not pd.isna(elo_diff):
+            diff = float(elo_diff)
+            if abs(diff) > 150:
+                reasons.append("Elo edge")
+            if predicted_a_wins and diff < -60:
+                reasons.append("Upset pick")
+            elif not predicted_a_wins and diff > 60:
+                reasons.append("Upset pick")
+    except (TypeError, ValueError):
+        pass
+
+    kf = row.get("key_features", {})
+    if isinstance(kf, dict):
+        try:
+            wr_a = kf.get("win_rate_last_5_a")
+            wr_b = kf.get("win_rate_last_5_b")
+            if wr_a is not None and wr_b is not None and not pd.isna(wr_a) and not pd.isna(wr_b):
+                if abs(float(wr_a) - float(wr_b)) > 0.30:
+                    reasons.append("Form edge")
+        except (TypeError, ValueError):
+            pass
+
+    if max(prob_a, 1 - prob_a) >= 0.80:
+        reasons.append("High confidence")
+
+    try:
+        agreement_score = row.get("model_agreement_score")
+        if agreement_score is not None and not pd.isna(agreement_score):
+            if float(agreement_score) >= 0.99:
+                reasons.append("Model consensus")
+            elif float(agreement_score) <= 0.67 and str(row.get("model_used", "")).strip():
+                reasons.append("Model split")
+    except (TypeError, ValueError):
+        pass
+
+    return reasons
+
+
+def region_options(df: pd.DataFrame) -> list[str]:
+    """Return sorted list of regions available in predictions."""
+    source_col = "region" if "region" in df.columns else ("event_region" if "event_region" in df.columns else "")
+    if not source_col:
+        return ["All Regions"]
+    regions = sorted({
+        str(v).strip()
+        for v in df[source_col].dropna()
+        if str(v).strip() and str(v).strip().lower() not in ("nan", "")
+    })
+    return ["All Regions", *regions] if regions else ["All Regions"]
+
+
+def tier_options(df: pd.DataFrame) -> list[str]:
+    """Return sorted list of tournament tiers available in predictions."""
+    if "event_tier" not in df.columns:
+        return ["All Tiers"]
+    tiers = sorted({
+        str(v).strip()
+        for v in df["event_tier"].dropna()
+        if str(v).strip() and str(v).strip().lower() not in ("nan", "")
+    })
+    return ["All Tiers", *tiers] if tiers else ["All Tiers"]
+
+
+def top_confident_picks(df: pd.DataFrame, n: int = 5) -> pd.DataFrame:
+    """Return the n highest-confidence upcoming predictions."""
+    if df.empty or "_max_conf" not in df.columns:
+        return pd.DataFrame()
+    now_local = pd.Timestamp.now(tz=LOCAL_TZ)
+    upcoming = df[df["_match_dt_local"].apply(
+        lambda v: isinstance(v, pd.Timestamp) and not pd.isna(v) and v >= now_local
+    )].copy()
+    if upcoming.empty:
+        upcoming = df.copy()
+    return upcoming.sort_values("_max_conf", ascending=False).head(n)
+
+
+def upset_candidates(df: pd.DataFrame) -> pd.DataFrame:
+    """Return rows where the model prediction disagrees with Elo by a large margin."""
+    if df.empty:
+        return pd.DataFrame()
+    results = []
+    for _, row in df.iterrows():
+        try:
+            elo_diff = float(row.get("elo_diff", 0) or 0)
+            prob_a = float(row.get("team_a_win_prob", 0.5))
+            predicted_a_wins = prob_a >= 0.5
+            elo_favors_a = elo_diff > 0
+            if abs(elo_diff) > 100 and predicted_a_wins != elo_favors_a:
+                results.append(row)
+        except (TypeError, ValueError):
+            pass
+    return pd.DataFrame(results) if results else pd.DataFrame()
 
 
 def apply_prediction_filters(

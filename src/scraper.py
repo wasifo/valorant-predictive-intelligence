@@ -54,6 +54,50 @@ def _clean_text(el: Optional[Tag]) -> str:
     return el.get_text(" ", strip=True) if el else ""
 
 
+KNOWN_MAP_NAMES = (
+    "Abyss",
+    "Ascent",
+    "Bind",
+    "Breeze",
+    "Corrode",
+    "Fracture",
+    "Haven",
+    "Icebox",
+    "Lotus",
+    "Pearl",
+    "Split",
+    "Sunset",
+)
+
+
+def _normalize_map_name(raw_text: str) -> str:
+    text = re.sub(r"\s+", " ", str(raw_text or "")).strip(" -")
+    if not text or text.lower().startswith("tbd"):
+        return ""
+
+    for map_name in KNOWN_MAP_NAMES:
+        if re.search(rf"\b{re.escape(map_name)}\b", text, flags=re.IGNORECASE):
+            return map_name
+
+    cleaned = re.split(r"\b(PICK|DECIDER|BAN)\b", text, maxsplit=1, flags=re.IGNORECASE)[0]
+    cleaned = re.sub(r"\b\d{1,2}:\d{2}\b", "", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip(" -")
+
+
+def _primary_side_text(cell: Optional[Tag]) -> str:
+    if cell is None:
+        return ""
+
+    preferred = (
+        cell.select_one(".side.mod-side.mod-both")
+        or cell.select_one(".side.mod-both")
+        or cell.select_one(".side")
+    )
+    if preferred:
+        return _clean_text(preferred)
+    return _clean_text(cell)
+
+
 def _clean_schedule_date_label(date_label: str) -> str:
     text = (date_label or "").strip()
     if not text:
@@ -542,7 +586,9 @@ class VLRScraper:
           match_id, team_a, team_b, score_a, score_b, date, event, stage, bo_type,
           maps: [{map_number, map_name, score_a, score_b, winner_side}]
           player_stats: [{player, team_side, agent, acs, kills, deaths, assists,
-                          kast, adr, fk, fd, map_name}]
+                          kast, adr, hs_pct, fk, fd, map_name}]
+          map_rounds: [{map_number, round_number, winning_team_side, winning_side,
+                        score_a_after, score_b_after, win_type}]
         """
         if not url:
             url = f"{self.BASE}/{match_id}/"
@@ -551,7 +597,13 @@ class VLRScraper:
         except requests.HTTPError:
             return None
 
-        detail: dict = {"match_id": match_id, "url": url, "maps": [], "player_stats": []}
+        detail: dict = {
+            "match_id": match_id,
+            "url": url,
+            "maps": [],
+            "player_stats": [],
+            "map_rounds": [],
+        }
 
         # header ─────────────────────────────────────────────────────────────
         header = soup.select_one(".match-header")
@@ -570,11 +622,39 @@ class VLRScraper:
             ts_el = header.select_one(".moment-tz-convert")
             detail["date"] = ts_el["data-utc-ts"] if ts_el and ts_el.get("data-utc-ts") else ""
 
-            series_el = header.select_one(".match-header-event-series")
-            detail["event"] = series_el.get_text(strip=True) if series_el else ""
+            event_link = header.select_one(".match-header-event")
+            if event_link:
+                href = event_link.get("href", "")
+                detail["event_url"] = urljoin(self.BASE, href) if href else ""
+                event_id_match = re.search(r"/event/(\d+)/", href)
+                detail["event_id"] = event_id_match.group(1) if event_id_match else ""
 
-            stage_el = header.select_one(".match-header-event > div:last-child")
-            detail["stage"] = stage_el.get_text(strip=True) if stage_el else ""
+                series_el = event_link.select_one(".match-header-event-series")
+                detail["stage"] = _clean_text(series_el)
+
+                event_name = ""
+                text_wrapper = None
+                for child in event_link.find_all("div", recursive=False):
+                    if child.find("div"):
+                        text_wrapper = child
+                        break
+
+                if text_wrapper:
+                    for child in text_wrapper.find_all("div", recursive=False):
+                        if child == series_el:
+                            continue
+                        text = _clean_text(child)
+                        if text:
+                            event_name = text
+                            break
+
+                if not event_name:
+                    event_name = _clean_text(event_link)
+                    if detail["stage"]:
+                        event_name = clean_event_name = event_name.replace(detail["stage"], "", 1).strip()
+                        event_name = clean_event_name
+
+                detail["event"] = event_name
 
         # infer bo_type from score
         sa = detail.get("score_a") or 0
@@ -588,23 +668,34 @@ class VLRScraper:
             detail["bo_type"] = 5
 
         # map scores ──────────────────────────────────────────────────────────
-        for i, game_div in enumerate(soup.select(".vm-stats-game[data-game-id]")):
-            m = self._parse_map_score(game_div, i + 1)
+        map_number = 0
+        for game_div in soup.select(".vm-stats-game[data-game-id]"):
+            if str(game_div.get("data-game-id", "")).strip().lower() == "all":
+                continue
+            map_number += 1
+            m = self._parse_map_score(game_div, map_number)
             if m:
                 detail["maps"].append(m)
 
+        detail["map_rounds"] = self._parse_all_round_history(
+            soup,
+            detail.get("team_a", ""),
+            detail.get("team_b", ""),
+        )
+
         # player stats ────────────────────────────────────────────────────────
-        detail["player_stats"] = self._parse_all_player_stats(soup)
+        detail["player_stats"] = self._parse_all_player_stats(
+            soup,
+            detail.get("team_a", ""),
+            detail.get("team_b", ""),
+        )
 
         return detail
 
     def _parse_map_score(self, game_div: Tag, map_number: int) -> Optional[dict]:
         try:
-            map_name_el = game_div.select_one(".map span:not(.mod-muted)")
-            if not map_name_el:
-                return None
-            map_name = map_name_el.get_text(strip=True)
-            if not map_name or map_name.lower() in ("tbd", ""):
+            map_name = self._extract_map_name(game_div)
+            if not map_name:
                 return None
 
             scores = game_div.select(".score")
@@ -620,83 +711,199 @@ class VLRScraper:
         except Exception:
             return None
 
-    def _parse_all_player_stats(self, soup: BeautifulSoup) -> list[dict]:
+    def _extract_map_name(self, game_div: Tag) -> str:
+        map_el = game_div.select_one(".map")
+        if not map_el:
+            return ""
+        return _normalize_map_name(" ".join(map_el.stripped_strings))
+
+    def _parse_all_player_stats(
+        self,
+        soup: BeautifulSoup,
+        team_a_name: str,
+        team_b_name: str,
+    ) -> list[dict]:
         """
         Parses every stats table on the match page.
         Tables appear once per game tab; we tag each row with the game's map name.
         """
         stats: list[dict] = []
 
+        map_number = 0
         for game_div in soup.select(".vm-stats-game[data-game-id]"):
-            map_name_el = game_div.select_one(".map span:not(.mod-muted)")
-            map_name = map_name_el.get_text(strip=True) if map_name_el else "all"
+            if str(game_div.get("data-game-id", "")).strip().lower() == "all":
+                continue
+
+            map_number += 1
+            map_name = self._extract_map_name(game_div)
+            if not map_name:
+                continue
 
             # Each game section has two team tables
-            for team_table in game_div.select(".wf-table-inset.mod-overview"):
-                # Determine which team (A or B) by position
-                team_side_els = game_div.select(".team")
-                # try to get team name from table header
-                thead_team = team_table.find_previous("div", class_=re.compile(r"vm-stats-game-team"))
-                team_label = ""
-                if thead_team:
-                    name_el = thead_team.select_one(".team-name")
-                    team_label = name_el.get_text(strip=True) if name_el else ""
+            team_tables = game_div.select(".wf-table-inset.mod-overview")
+            for table_index, team_table in enumerate(team_tables[:2]):
+                team_label = team_a_name if table_index == 0 else team_b_name
 
                 for row in team_table.select("tbody tr"):
-                    stat = self._parse_player_row(row, map_name, team_label)
+                    stat = self._parse_player_row(
+                        row,
+                        map_name=map_name,
+                        map_number=map_number,
+                        team_label=team_label,
+                    )
                     if stat:
                         stats.append(stat)
 
         return stats
 
-    def _parse_player_row(self, row: Tag, map_name: str, team_label: str) -> Optional[dict]:
+    def _parse_player_row(
+        self,
+        row: Tag,
+        *,
+        map_name: str,
+        map_number: int,
+        team_label: str,
+    ) -> Optional[dict]:
         try:
-            cells = row.select("td")
-            if len(cells) < 7:
+            cells = row.find_all("td", recursive=False)
+            if len(cells) < 13:
                 return None
 
             name_el = cells[0].select_one(".text-of")
-            player = name_el.get_text(strip=True) if name_el else cells[0].get_text(strip=True)
+            player = name_el.get_text(strip=True) if name_el else _clean_text(cells[0])
             if not player:
                 return None
 
+            flag_el = cells[0].select_one(".flag")
+            country = flag_el.get("title", "").strip() if flag_el else ""
+
             agent_img = cells[1].select_one("img") if len(cells) > 1 else None
-            agent = agent_img.get("alt", "") if agent_img else ""
+            agent = (
+                str(agent_img.get("title", "") or agent_img.get("alt", "")).strip().title()
+                if agent_img else ""
+            )
 
-            acs     = _safe_float(cells[2].get_text(strip=True)) if len(cells) > 2 else None
-            kills   = _safe_int(cells[3].get_text(strip=True))   if len(cells) > 3 else None
-
-            # deaths cell may have nested spans
-            if len(cells) > 4:
-                d_text = cells[4].get_text(strip=True)
-                # strip away +/- suffix like "15+3"
-                d_text = re.split(r"[+\-]", d_text)[0]
-                deaths = _safe_int(d_text)
-            else:
-                deaths = None
-
-            assists = _safe_int(cells[5].get_text(strip=True)) if len(cells) > 5 else None
-            kast    = _safe_float(cells[6].get_text(strip=True)) if len(cells) > 6 else None
-            adr     = _safe_float(cells[7].get_text(strip=True)) if len(cells) > 7 else None
-            fk      = _safe_int(cells[8].get_text(strip=True))   if len(cells) > 8 else None
-            fd      = _safe_int(cells[9].get_text(strip=True))   if len(cells) > 9 else None
+            rating = _safe_float(_primary_side_text(cells[2]))
+            acs = _safe_float(_primary_side_text(cells[3]))
+            kills = _safe_int(_primary_side_text(cells[4]))
+            deaths = _safe_int(_primary_side_text(cells[5]))
+            assists = _safe_int(_primary_side_text(cells[6]))
+            plus_minus = _safe_int(_primary_side_text(cells[7]))
+            kast = _safe_float(_primary_side_text(cells[8]))
+            adr = _safe_float(_primary_side_text(cells[9]))
+            headshot_pct = _safe_float(_primary_side_text(cells[10]))
+            fk = _safe_int(_primary_side_text(cells[11]))
+            fd = _safe_int(_primary_side_text(cells[12]))
 
             kd_ratio = round(kills / deaths, 3) if kills is not None and deaths else None
 
             return dict(
                 player=player,
+                country=country,
                 team_label=team_label,
                 agent=agent,
                 map_name=map_name,
+                map_number=map_number,
+                rating=rating,
                 acs=acs,
                 kills=kills,
                 deaths=deaths,
                 assists=assists,
+                plus_minus=plus_minus,
                 kd_ratio=kd_ratio,
                 kast=kast,
                 adr=adr,
+                headshot_pct=headshot_pct,
                 fk=fk,
                 fd=fd,
             )
         except Exception:
             return None
+
+    def _parse_all_round_history(
+        self,
+        soup: BeautifulSoup,
+        team_a_name: str,
+        team_b_name: str,
+    ) -> list[dict[str, Any]]:
+        rounds: list[dict[str, Any]] = []
+        map_number = 0
+        for game_div in soup.select(".vm-stats-game[data-game-id]"):
+            if str(game_div.get("data-game-id", "")).strip().lower() == "all":
+                continue
+            map_number += 1
+            map_name = self._extract_map_name(game_div)
+            rounds.extend(
+                self._parse_round_history(
+                    game_div,
+                    map_number=map_number,
+                    map_name=map_name,
+                    team_a_name=team_a_name,
+                    team_b_name=team_b_name,
+                )
+            )
+        return rounds
+
+    def _parse_round_history(
+        self,
+        game_div: Tag,
+        *,
+        map_number: int,
+        map_name: str,
+        team_a_name: str,
+        team_b_name: str,
+    ) -> list[dict[str, Any]]:
+        row = game_div.select_one(".vlr-rounds-row")
+        if not row:
+            return []
+
+        rounds: list[dict[str, Any]] = []
+        cells = row.select(".vlr-rounds-row-col")
+        for cell in cells[1:]:
+            round_number = _safe_int(_clean_text(cell.select_one(".rnd-num")))
+            if round_number is None:
+                continue
+
+            winning_team_side = ""
+            winning_side = ""
+            win_type = ""
+            for idx, square in enumerate(cell.select(".rnd-sq")[:2]):
+                classes = set(square.get("class") or [])
+                if "mod-win" not in classes:
+                    continue
+                winning_team_side = "a" if idx == 0 else "b"
+                if "mod-t" in classes:
+                    winning_side = "T"
+                elif "mod-ct" in classes:
+                    winning_side = "CT"
+
+                icon = square.select_one("img")
+                if icon:
+                    src = str(icon.get("src", "")).strip()
+                    win_type = Path(urlparse(src).path).stem
+                break
+
+            if not winning_team_side:
+                continue
+
+            score_a_after = None
+            score_b_after = None
+            title = str(cell.get("title", "")).strip()
+            score_match = re.match(r"^\s*(\d+)\s*-\s*(\d+)\s*$", title)
+            if score_match:
+                score_a_after = _safe_int(score_match.group(1))
+                score_b_after = _safe_int(score_match.group(2))
+
+            rounds.append({
+                "map_number": map_number,
+                "map_name": map_name,
+                "round_number": round_number,
+                "winning_team_side": winning_team_side,
+                "winning_team_label": team_a_name if winning_team_side == "a" else team_b_name,
+                "winning_side": winning_side,
+                "win_type": win_type,
+                "score_a_after": score_a_after,
+                "score_b_after": score_b_after,
+            })
+
+        return rounds

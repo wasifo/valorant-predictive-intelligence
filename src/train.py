@@ -19,13 +19,14 @@ import pandas as pd
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import brier_score_loss, log_loss, accuracy_score
+from sklearn.metrics import brier_score_loss, log_loss, accuracy_score, roc_auc_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 import config
 from src.features import load_feature_matrix, get_feature_cols, EXCLUDE_COLS  # noqa: F401
 from src.ml_dependencies import ensure_ml_dependencies_ready
+from src.model_history import record_training_run
 
 
 # ── walk-forward CV ───────────────────────────────────────────────────────────
@@ -63,7 +64,7 @@ def walk_forward_cv(
         probs = model.predict_proba(X_te)[:, 1]
         preds = (probs >= 0.5).astype(int)
 
-        results["log_loss"].append(log_loss(y_te, probs))
+        results["log_loss"].append(_safe_log_loss(y_te, probs))
         results["accuracy"].append(accuracy_score(y_te, preds))
         results["brier"].append(brier_score_loss(y_te, probs))
 
@@ -163,9 +164,10 @@ def train_all(df: pd.DataFrame | None = None) -> dict[str, dict]:
         preds = (probs >= 0.5).astype(int)
 
         holdout = {
-            "log_loss": log_loss(y_test, probs),
+            "log_loss": _safe_log_loss(y_test, probs),
             "accuracy": accuracy_score(y_test, preds),
             "brier":    brier_score_loss(y_test, probs),
+            "roc_auc":  _safe_roc_auc(y_test, probs),
         }
 
         results[name] = {"cv": cv_scores, "holdout": holdout, "model": model}
@@ -182,6 +184,17 @@ def train_all(df: pd.DataFrame | None = None) -> dict[str, dict]:
 
     # Persist best model + metadata
     _save_model(best_model, best_name, feature_cols, results)
+    if best_model is not None and best_name is not None:
+        best_probs = best_model.predict_proba(X_test)[:, 1]
+        record_training_run(
+            selected_model=best_name,
+            results=results,
+            y_test=y_test,
+            probs=best_probs,
+            training_rows=len(train_df),
+            holdout_rows=len(test_df),
+            feature_count=len(feature_cols),
+        )
     print(f"\n[train] Best model: {best_name}  (log-loss {best_ll:.4f})")
     return results
 
@@ -194,6 +207,7 @@ def _save_model(model, name: str, feature_cols: list[str], results: dict) -> Non
         "model":        model,
         "model_name":   name,
         "feature_cols": feature_cols,
+        "candidate_models": {k: v["model"] for k, v in results.items() if "model" in v},
         "results":      {k: {sk: sv for sk, sv in v.items() if sk != "model"}
                          for k, v in results.items()},
     }
@@ -209,3 +223,15 @@ def load_model() -> dict:
     if not path.exists():
         raise FileNotFoundError("No trained model found. Run train_all() first.")
     return joblib.load(path)
+
+
+def _safe_roc_auc(y_true, probs) -> float | None:
+    try:
+        return float(roc_auc_score(y_true, probs))
+    except ValueError:
+        return None
+
+
+def _safe_log_loss(y_true, probs) -> float:
+    clipped = np.clip(np.asarray(probs, dtype=float), 1e-6, 1 - 1e-6)
+    return float(log_loss(y_true, clipped, labels=[0, 1]))

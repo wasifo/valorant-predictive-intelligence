@@ -1,0 +1,212 @@
+{
+  "rating": {
+    "label": "Rating",
+    "family_id": "player_performance",
+    "formula": "mean(player_map_stats.rating)",
+    "denominator": "maps",
+    "sample_thresholds": {"min_maps": 5, "min_rounds": 120},
+    "edge_case_handling": "Coerce grouped numeric values with pd.to_numeric(errors='coerce') and keep zero-denominator outputs as NaN.",
+    "data_requirements": ["player_map_stats.rating", "maps.map_id"],
+    "supported": true
+  },
+  "kast_pct": {
+    "label": "KAST%",
+    "family_id": "kast_consistency",
+    "formula": "mean(player_map_stats.kast)",
+    "denominator": "maps",
+    "sample_thresholds": {"min_maps": 5, "min_rounds": 120},
+    "edge_case_handling": "Nullable values are coerced to float and excluded from mean aggregation.",
+    "data_requirements": ["player_map_stats.kast"],
+    "supported": true
+  },
+  "clutch_pct": {
+    "label": "Clutch%",
+    "family_id": "clutch_performance",
+    "formula": "clutches_won / clutch_attempts",
+    "denominator": "clutch_attempts",
+    "sample_thresholds": {"min_attempts": 15},
+    "edge_case_handling": "Unavailable in the current DB because clutch attempts are not captured from cached VLR match pages.",
+    "data_requirements": ["round-level clutch attempts", "clutch outcomes"],
+    "supported": false
+  },
+  "first_blood_count": {
+    "label": "First Bloods",
+    "family_id": "entry_first_blood",
+    "formula": "sum(player_map_stats.first_kills)",
+    "denominator": "maps or event scope",
+    "sample_thresholds": {"min_maps": 3},
+    "edge_case_handling": "Missing values are coerced to numeric and treated as NaN before aggregation.",
+    "data_requirements": ["player_map_stats.first_kills"],
+    "supported": true
+  },
+  "first_blood_success_rate": {
+    "label": "First Blood Success Rate",
+    "family_id": "entry_first_blood",
+    "formula": "first_kills / (first_kills + first_deaths)",
+    "denominator": "entry_attempts",
+    "sample_thresholds": {"min_maps": 5, "min_rounds": 120},
+    "edge_case_handling": "All ratios use safe_ratio with numeric coercion and np.nan for zero denominators.",
+    "data_requirements": ["player_map_stats.first_kills", "player_map_stats.first_deaths"],
+    "supported": true
+  },
+  "kills_per_game": {
+    "label": "Kills / Match",
+    "family_id": "fragging_volume",
+    "formula": "sum(kills) / distinct_matches",
+    "denominator": "matches",
+    "sample_thresholds": {"min_matches": 2},
+    "edge_case_handling": "Uses safe_ratio after grouping by player and scope.",
+    "data_requirements": ["player_map_stats.kills", "matches.match_id"],
+    "supported": true
+  },
+  "kills_per_map": {
+    "label": "Kills / Map",
+    "family_id": "fragging_volume",
+    "formula": "sum(kills) / maps",
+    "denominator": "maps",
+    "sample_thresholds": {"min_maps": 5},
+    "edge_case_handling": "Uses safe_ratio and NaN on zero maps.",
+    "data_requirements": ["player_map_stats.kills", "maps.map_id"],
+    "supported": true
+  },
+  "deaths_per_map": {
+    "label": "Deaths / Map",
+    "family_id": "fragging_volume",
+    "formula": "sum(deaths) / maps",
+    "denominator": "maps",
+    "sample_thresholds": {"min_maps": 5},
+    "edge_case_handling": "Uses safe_ratio and NaN on zero maps.",
+    "data_requirements": ["player_map_stats.deaths"],
+    "supported": true
+  },
+  "assists_per_map": {
+    "label": "Assists / Map",
+    "family_id": "fragging_volume",
+    "formula": "sum(assists) / maps",
+    "denominator": "maps",
+    "sample_thresholds": {"min_maps": 5},
+    "edge_case_handling": "Uses safe_ratio and NaN on zero maps.",
+    "data_requirements": ["player_map_stats.assists"],
+    "supported": true
+  },
+  "attack_side_first_bloods": {
+    "label": "Attack-Side First Bloods",
+    "family_id": "entry_first_blood",
+    "formula": "sum(first_kills on attack rounds)",
+    "denominator": "maps or rounds",
+    "sample_thresholds": {"min_maps": 5},
+    "edge_case_handling": "Not currently supported because the DB does not store player first-kill events by side.",
+    "data_requirements": ["player-round event feed with first blood side"],
+    "supported": false
+  },
+  "defense_side_first_bloods": {
+    "label": "Defense-Side First Bloods",
+    "family_id": "entry_first_blood",
+    "formula": "sum(first_kills on defense rounds)",
+    "denominator": "maps or rounds",
+    "sample_thresholds": {"min_maps": 5},
+    "edge_case_handling": "Not currently supported because the DB does not store player first-kill events by side.",
+    "data_requirements": ["player-round event feed with first blood side"],
+    "supported": false
+  },
+  "round_win_kill_share": {
+    "label": "Round-Win Kill Share",
+    "family_id": "player_impact",
+    "formula": "player kills in won rounds / team kills in won rounds",
+    "denominator": "team kills in won rounds",
+    "sample_thresholds": {"min_rounds": 100},
+    "edge_case_handling": "Unavailable because the pipeline has round winners but not player kill attribution per round.",
+    "data_requirements": ["player-round kill event feed", "team round outcomes"],
+    "supported": false
+  },
+  "top_player_kill_share": {
+    "label": "Top Player Kill Share",
+    "family_id": "team_reliance",
+    "formula": "max(player kills by team) / total team kills",
+    "denominator": "team kills",
+    "sample_thresholds": {"min_maps": 5},
+    "edge_case_handling": "Uses safe_ratio and returns NaN if a team has zero kills in scope.",
+    "data_requirements": ["player_map_stats.kills", "player_map_stats.team_id"],
+    "supported": true
+  },
+  "top_player_entry_share": {
+    "label": "Top Player Entry Share",
+    "family_id": "team_reliance",
+    "formula": "max(player first_kills by team) / total team first_kills",
+    "denominator": "team first_kills",
+    "sample_thresholds": {"min_maps": 5},
+    "edge_case_handling": "Uses safe_ratio and returns NaN if a team has zero first kills in scope.",
+    "data_requirements": ["player_map_stats.first_kills", "player_map_stats.team_id"],
+    "supported": true
+  },
+  "event_day_rating": {
+    "label": "Event-Day Rating",
+    "family_id": "event_day_performance",
+    "formula": "mean(rating) grouped by event_name + match_date + player",
+    "denominator": "maps on that event day",
+    "sample_thresholds": {"min_maps": 1},
+    "edge_case_handling": "Uses grouped float coercion and scope-specific safe ratios for rate fields.",
+    "data_requirements": ["matches.date", "matches.event_name", "player_map_stats.rating"],
+    "supported": true
+  },
+  "map_win_rate": {
+    "label": "Map Win Rate",
+    "family_id": "map_level_performance",
+    "formula": "map wins / maps played",
+    "denominator": "maps played",
+    "sample_thresholds": {"min_maps": 3},
+    "edge_case_handling": "Uses safe_ratio and NaN for zero denominators.",
+    "data_requirements": ["maps.winner_id", "maps.map_name"],
+    "supported": true
+  },
+  "attack_round_win_pct": {
+    "label": "Attack Round Win%",
+    "family_id": "side_specific_team",
+    "formula": "attack_rounds_won / attack_rounds_played",
+    "denominator": "attack rounds played",
+    "sample_thresholds": {"min_maps": 3},
+    "edge_case_handling": "Uses safe_ratio and NaN for zero denominators.",
+    "data_requirements": ["map_rounds.winning_side", "maps.team_a_rounds", "maps.team_b_rounds"],
+    "supported": true
+  },
+  "defense_round_win_pct": {
+    "label": "Defense Round Win%",
+    "family_id": "side_specific_team",
+    "formula": "defense_rounds_won / defense_rounds_played",
+    "denominator": "defense rounds played",
+    "sample_thresholds": {"min_maps": 3},
+    "edge_case_handling": "Uses safe_ratio and NaN for zero denominators.",
+    "data_requirements": ["map_rounds.winning_side", "maps.team_a_rounds", "maps.team_b_rounds"],
+    "supported": true
+  },
+  "pistol_win_pct": {
+    "label": "Pistol Win%",
+    "family_id": "side_specific_team",
+    "formula": "pistol_rounds_won / pistol_rounds_played",
+    "denominator": "pistol_rounds_played",
+    "sample_thresholds": {"min_maps": 3},
+    "edge_case_handling": "Uses safe_ratio and NaN for zero denominators.",
+    "data_requirements": ["map_rounds.round_number", "map_rounds.winning_team_id"],
+    "supported": true
+  },
+  "retake_success_rate": {
+    "label": "Retake Success Rate",
+    "family_id": "side_specific_team",
+    "formula": "successful retakes / retake attempts",
+    "denominator": "retake attempts",
+    "sample_thresholds": {"min_attempts": 10},
+    "edge_case_handling": "Not currently supported because retake/plant state is not captured from cached match pages.",
+    "data_requirements": ["round event feed with site plant and retake state"],
+    "supported": false
+  },
+  "classic_kills": {
+    "label": "Classic Kills",
+    "family_id": "fragging_volume",
+    "formula": "sum(classic kills)",
+    "denominator": "season scope",
+    "sample_thresholds": {"min_matches": 1},
+    "edge_case_handling": "Not currently supported because weapon-level kill events are not stored in the DB.",
+    "data_requirements": ["weapon-level kill event feed"],
+    "supported": false
+  }
+}

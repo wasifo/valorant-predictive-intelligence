@@ -75,25 +75,32 @@ VCT_EVENT_IDS: dict[str, str] = {
     "vct_2024_pacific_league":          "2098",
     "vct_2024_cn_league":               "2099",
 
-    # ── 2025 Kickoff ──────────────────────────────────────────────────────────
-    "vct_2025_kickoff_americas":        "2300",
-    "vct_2025_kickoff_emea":            "2301",
-    "vct_2025_kickoff_pacific":         "2302",
-    "vct_2025_kickoff_cn":              "2303",
+    # ── 2025 Stage 1 (regional leagues, ~Mar–May 2025) ────────────────────────
+    # Previous IDs (2300–2353) were wrong — pointed to non-VCT events.
+    # Correct IDs verified against VLR.gg event pages April 2026.
+    "vct_2025_americas_stage1":         "2347",   # VCT 2025: Americas Stage 1
+    "vct_2025_emea_stage1":             "2380",   # VCT 2025: EMEA Stage 1
+    "vct_2025_pacific_stage1":          "2379",   # VCT 2025: Pacific Stage 1
+    "vct_2025_cn_stage1":               "2359",   # VCT 2025: China Stage 1
 
-    # ── 2025 International ────────────────────────────────────────────────────
-    "vct_2025_masters_bangkok":         "2310",
-    "vct_2025_masters_toronto":         "2320",
-    "vct_2025_champions":               "2400",
+    # ── 2025 Mid-Season ───────────────────────────────────────────────────────
+    "vct_2025_esports_world_cup":       "2449",   # Esports World Cup 2025 (MIBR/VCT teams)
 
-    # ── 2025 Regional Leagues ─────────────────────────────────────────────────
-    "vct_2025_americas_league":         "2350",
-    "vct_2025_emea_league":             "2351",
-    "vct_2025_pacific_league":          "2352",
-    "vct_2025_cn_league":               "2353",
+    # ── 2025 Stage 2 (regional leagues, ~Jul–Sep 2025) ────────────────────────
+    "vct_2025_americas_stage2":         "2501",   # VCT 2025: Americas Stage 2
+    "vct_2025_emea_stage2":             "2498",   # VCT 2025: EMEA Stage 2
+    "vct_2025_pacific_stage2":          "2500",   # VCT 2025: Pacific Stage 2
+    "vct_2025_cn_stage2":               "2499",   # VCT 2025: China Stage 2
 
-    # ── 2026 ──  (fill in when announced) ────────────────────────────────────
-    # "vct_2026_kickoff": "XXXX",
+    # ── 2026 Kickoffs (~Jan–Feb 2026) ─────────────────────────────────────────
+    "vct_2026_kickoff_americas":        "2682",   # VCT 2026: Americas Kickoff
+    # EMEA/Pacific/CN kickoffs: IDs TBD — add once confirmed
+
+    # ── 2026 Stage 1 (ongoing ~Apr–May 2026) ─────────────────────────────────
+    "vct_2026_americas_stage1":         "2860",   # VCT 2026: Americas Stage 1
+    "vct_2026_emea_stage1":             "2863",   # VCT 2026: EMEA Stage 1
+    "vct_2026_pacific_stage1":          "2775",   # VCT 2026: Pacific Stage 1
+    "vct_2026_cn_stage1":               "2864",   # VCT 2026: China Stage 1
 }
 
 # Subset used for the initial historical backfill (priority order).
@@ -123,18 +130,25 @@ VCT_BACKFILL_PRIORITY: list[str] = [
     "vct_2024_cn_league",
     "vct_2024_masters_shanghai",
     "vct_2024_champions_london",
-    # 2025
-    "vct_2025_kickoff_americas",
-    "vct_2025_kickoff_emea",
-    "vct_2025_kickoff_pacific",
-    "vct_2025_kickoff_cn",
-    "vct_2025_masters_bangkok",
-    "vct_2025_masters_toronto",
-    "vct_2025_americas_league",
-    "vct_2025_emea_league",
-    "vct_2025_pacific_league",
-    "vct_2025_cn_league",
-    "vct_2025_champions",
+    # 2025 Stage 1
+    "vct_2025_americas_stage1",
+    "vct_2025_emea_stage1",
+    "vct_2025_pacific_stage1",
+    "vct_2025_cn_stage1",
+    # 2025 Mid-Season
+    "vct_2025_esports_world_cup",
+    # 2025 Stage 2
+    "vct_2025_americas_stage2",
+    "vct_2025_emea_stage2",
+    "vct_2025_pacific_stage2",
+    "vct_2025_cn_stage2",
+    # 2026 Kickoffs
+    "vct_2026_kickoff_americas",
+    # 2026 Stage 1
+    "vct_2026_americas_stage1",
+    "vct_2026_emea_stage1",
+    "vct_2026_pacific_stage1",
+    "vct_2026_cn_stage1",
 ]
 
 ACTIVE_MAP_POOL = [
