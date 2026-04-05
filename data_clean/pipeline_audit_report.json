@@ -1,0 +1,185 @@
+{
+  "dataset": {
+    "counts_by_region": {
+      "Americas": 71,
+      "Brazil": 1,
+      "China": 33,
+      "Denmark": 26,
+      "EMEA": 33,
+      "Europe": 21,
+      "International": 38,
+      "Italy": 5,
+      "Japan": 46,
+      "North America": 164,
+      "Pacific": 72,
+      "Philippines": 40,
+      "Poland": 7,
+      "Saudi Arabia": 77,
+      "Spain": 53,
+      "T\u00fcrkiye": 6,
+      "United States": 394,
+      "Vietnam": 42
+    },
+    "counts_by_tier": {
+      "Challengers": 211,
+      "Game Changers": 31,
+      "Other": 645,
+      "VCT": 242
+    },
+    "event_names_detected": [
+      "Challengers 2025: North America ACE Stage 1",
+      "Knights Monthly Gauntlet 2022: September",
+      "The Funhaver Invitational: Catalyst",
+      "YFP Lockdown Arena #5",
+      "Saudi eLeague 2024: Major 2",
+      "Circuito Tormenta: Liga Radiante 2021 S1",
+      "The Funhaver Invitational - Summertime Slugfest",
+      "Challengers 2025: Japan Stage 2",
+      "ON Live Valorant Series 2025: Season 2",
+      "Locked N' Loaded Philippines 2025: Split 1",
+      "Champions Tour 2024: Americas Stage 1",
+      "Champions Tour 2024: Pacific Stage 1",
+      "Valorant Champions 2024",
+      "Champions Tour 2024: Americas Stage 2",
+      "Champions Tour 2024: China Stage 2",
+      "Champions Tour 2024: EMEA Stage 2",
+      "Champions Tour 2024: Pacific Stage 2",
+      "Champions Tour Game Changers Academy - December",
+      "Denmark National League Winter 2025",
+      "TGH x Birds of Prey: Episode 1",
+      "NECC Fall 2024 - Div I Playoffs",
+      "Alliance x Prospects Winter Showdown",
+      "Puchar S\u0142awy",
+      "ROK Valorant South Beach Series",
+      "Valorant East: United - Stage 2 - Weekly Cup #1",
+      "Rebels #3",
+      "Southern Esports Conference 2024: Spring Playoffs",
+      "Circuito Tormenta 2024 Italy: Split 2 - Blooming Talents League",
+      "Global Esports' 2025 Fight Night: Academy",
+      "Challengers 2026: Brazil Gamers Club Stage 1"
+    ],
+    "events_scraped": 30,
+    "matches_scraped": 1129,
+    "missing_event_name_count": 0,
+    "missing_region_count": 0,
+    "missing_tier_count": 0
+  },
+  "generated_at_utc": "2026-04-04T22:33:54.181888+00:00",
+  "major_region_presence": {
+    "Americas": {
+      "dataset": true,
+      "predictions": true,
+      "schedule": true
+    },
+    "China": {
+      "dataset": true,
+      "predictions": true,
+      "schedule": true
+    },
+    "EMEA": {
+      "dataset": true,
+      "predictions": true,
+      "schedule": true
+    },
+    "Pacific": {
+      "dataset": true,
+      "predictions": true,
+      "schedule": true
+    }
+  },
+  "predictions": {
+    "counts_by_region": {
+      "Americas": 30,
+      "Brazil": 1,
+      "China": 20,
+      "DACH": 2,
+      "EMEA": 24,
+      "France": 25,
+      "Japan": 4,
+      "Korea": 3,
+      "LATAM North": 1,
+      "LATAM South": 1,
+      "North America": 8,
+      "Pacific": 26,
+      "Southeast Asia": 4,
+      "Spain": 4,
+      "T\u00fcrkiye": 18
+    },
+    "counts_by_tier": {
+      "Challengers": 64,
+      "Game Changers": 7,
+      "VCT": 100
+    },
+    "event_names_detected": [
+      "Challengers 2026: DACH Evolution Stage 2",
+      "Challengers 2026: France Revolution Stage 2",
+      "Challengers 2026: Japan Split 1",
+      "Challengers 2026: Korea WDG Split 1",
+      "Challengers 2026: North America ACE Stage 2",
+      "Challengers 2026: Spain Rising Stage 3",
+      "Challengers 2026: T\u00fcrkiye Birlik Stage 2",
+      "Game Changers 2026: Brazil Stage 1",
+      "Game Changers 2026: LATAM North Stage 1",
+      "Game Changers 2026: LATAM South Stage 1",
+      "Game Changers 2026: Southeast Asia Split 1",
+      "VCT 2026: Americas Stage 1",
+      "VCT 2026: China Stage 1",
+      "VCT 2026: EMEA Stage 1",
+      "VCT 2026: Pacific Stage 1"
+    ],
+    "events_scraped": 15,
+    "matches_scraped": 171,
+    "missing_event_name_count": 0,
+    "missing_region_count": 0,
+    "missing_tier_count": 0
+  },
+  "schedule_scrape": {
+    "counts_by_region": {
+      "Americas": 1,
+      "Brazil": 1,
+      "China": 1,
+      "DACH": 1,
+      "EMEA": 1,
+      "France": 1,
+      "Japan": 1,
+      "Korea": 1,
+      "LATAM North": 1,
+      "LATAM South": 1,
+      "North America": 1,
+      "Oceania": 1,
+      "Pacific": 1,
+      "Southeast Asia": 1,
+      "Spain": 1,
+      "T\u00fcrkiye": 1
+    },
+    "counts_by_tier": {
+      "Challengers": 7,
+      "Game Changers": 5,
+      "VCT": 4
+    },
+    "event_names_detected": [
+      "Challengers 2026: DACH Evolution Stage 2",
+      "Challengers 2026: France Revolution Stage 2",
+      "Challengers 2026: Japan Split 1",
+      "Challengers 2026: Korea WDG Split 1",
+      "Challengers 2026: North America ACE Stage 2",
+      "Challengers 2026: Spain Rising Stage 3",
+      "Challengers 2026: T\u00fcrkiye Birlik Stage 2",
+      "Game Changers 2026: Brazil Stage 1",
+      "Game Changers 2026: LATAM North Stage 1",
+      "Game Changers 2026: LATAM South Stage 1",
+      "Game Changers 2026: Oceania Split 1",
+      "Game Changers 2026: Southeast Asia Split 1",
+      "VCT 2026: Americas Stage 1",
+      "VCT 2026: China Stage 1",
+      "VCT 2026: EMEA Stage 1",
+      "VCT 2026: Pacific Stage 1"
+    ],
+    "events_scraped": 16,
+    "matches_scraped": 226,
+    "missing_datetime_count": 0,
+    "missing_match_date_count": 0,
+    "warnings": []
+  },
+  "warnings": []
+}

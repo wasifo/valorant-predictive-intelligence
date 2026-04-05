@@ -1,10 +1,10 @@
 {
   "pipeline_status": "READY",
-  "pipeline_message": "Up to date",
+  "pipeline_message": "Update complete with 1 warning(s)",
   "bootstrap_done": true,
-  "last_update": "2026-04-04T20:21:21",
+  "last_update": "2026-04-04T22:42:52",
   "last_train": "2026-03-30T00:51:06",
-  "last_predict": "2026-04-04T20:21:21",
+  "last_predict": "2026-04-04T21:08:19",
   "last_model": "logistic",
   "counts": {
     "matches": 1129,
@@ -12,21 +12,143 @@
     "teams": 586,
     "players": 2553,
     "feature_rows": 1129,
-    "predictions": 38
+    "predictions": 171
   },
   "last_update_details": {
-    "started_at": "2026-04-04T20:20:42.238778",
+    "started_at": "2026-04-04T22:42:09.133625",
     "new_matches": 0,
     "elo_ok": true,
     "feature_rows": 1129,
     "train": {
       "trained": false,
-      "reason": "Model is 0d old (threshold 7d) \u2014 skipping"
+      "reason": "Activate the project virtualenv first: source /Users/mahin/Desktop/valorant-predictive-intelligence/.venv/bin/activate"
     },
-    "predictions": 38,
-    "errors": []
+    "predictions": 0,
+    "errors": [
+      "ml_dependencies: Activate the project virtualenv first: source /Users/mahin/Desktop/valorant-predictive-intelligence/.venv/bin/activate"
+    ]
   },
   "logs": [
+    {
+      "ts": "2026-04-05T13:56:45",
+      "action": "scheduler",
+      "status": "started",
+      "details": "Bootstrap check"
+    },
+    {
+      "ts": "2026-04-05T13:52:57",
+      "action": "scheduler",
+      "status": "started",
+      "details": "Bootstrap check"
+    },
+    {
+      "ts": "2026-04-05T13:48:54",
+      "action": "scheduler",
+      "status": "started",
+      "details": "Bootstrap check"
+    },
+    {
+      "ts": "2026-04-05T13:44:54",
+      "action": "scheduler",
+      "status": "started",
+      "details": "Bootstrap check"
+    },
+    {
+      "ts": "2026-04-05T13:20:02",
+      "action": "scheduler",
+      "status": "started",
+      "details": "Bootstrap check"
+    },
+    {
+      "ts": "2026-04-05T12:24:35",
+      "action": "scheduler",
+      "status": "started",
+      "details": "Bootstrap check"
+    },
+    {
+      "ts": "2026-04-05T04:19:15",
+      "action": "scheduler",
+      "status": "started",
+      "details": "Bootstrap check"
+    },
+    {
+      "ts": "2026-04-05T03:29:42",
+      "action": "scheduler",
+      "status": "started",
+      "details": "Bootstrap check"
+    },
+    {
+      "ts": "2026-04-04T22:45:13",
+      "action": "ml_dependencies",
+      "status": "error",
+      "details": "Activate the project virtualenv first: source /Users/mahin/Desktop/valorant-predictive-intelligence/.venv/bin/activate"
+    },
+    {
+      "ts": "2026-04-04T22:44:50",
+      "action": "ml_dependencies",
+      "status": "error",
+      "details": "Activate the project virtualenv first: source /Users/mahin/Desktop/valorant-predictive-intelligence/.venv/bin/activate"
+    },
+    {
+      "ts": "2026-04-04T22:42:52",
+      "action": "update_pipeline",
+      "status": "partial",
+      "details": "new=0 feat=1129 pred=0 err=['ml_dependencies: Activate the project virtualenv first: source /Users/mahin/Desktop/valorant-predictive-intelligence/.venv/bin/activate']"
+    },
+    {
+      "ts": "2026-04-04T22:42:52",
+      "action": "ml_dependencies",
+      "status": "error",
+      "details": "Activate the project virtualenv first: source /Users/mahin/Desktop/valorant-predictive-intelligence/.venv/bin/activate"
+    },
+    {
+      "ts": "2026-04-04T21:21:20",
+      "action": "scheduler",
+      "status": "started",
+      "details": "Bootstrap check"
+    },
+    {
+      "ts": "2026-04-04T21:08:19",
+      "action": "update_pipeline",
+      "status": "success",
+      "details": "new=0 feat=1129 pred=171 err=[]"
+    },
+    {
+      "ts": "2026-04-04T21:08:19",
+      "action": "predict",
+      "status": "success",
+      "details": "171 predictions saved across 15 events"
+    },
+    {
+      "ts": "2026-04-04T21:08:11",
+      "action": "update_pipeline",
+      "status": "success",
+      "details": "new=0 feat=1129 pred=171 err=[]"
+    },
+    {
+      "ts": "2026-04-04T21:08:11",
+      "action": "predict",
+      "status": "success",
+      "details": "171 predictions saved across 15 events"
+    },
+    {
+      "ts": "2026-04-04T21:06:30",
+      "action": "update_pipeline",
+      "status": "success",
+      "details": "new=0 feat=1129 pred=171 err=[]"
+    },
+    {
+      "ts": "2026-04-04T21:06:30",
+      "action": "predict",
+      "status": "success",
+      "details": "171 predictions saved across 15 events"
+    },
+    {
+      "ts": "2026-04-04T21:02:43",
+      "action": "scheduler",
+      "status": "started",
+      "details": "Bootstrap check"
+    },
     {
       "ts": "2026-04-04T20:21:21",
       "action": "update_pipeline",

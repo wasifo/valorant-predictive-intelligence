@@ -136,19 +136,22 @@ def load_from_csv(
 
                     conn.execute("""
                         INSERT INTO player_map_stats
-                          (map_id, player_id, team_id, agent, acs, kills, deaths, assists,
-                           kd_ratio, adr, kast, first_kills, first_deaths)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+                          (map_id, player_id, team_id, agent, rating, acs, kills, deaths, assists,
+                           plus_minus, kd_ratio, adr, kast, headshot_pct, first_kills, first_deaths)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                     """, (
                         map_row["map_id"], pid, tid,
                         str(st.get("agent", "")),
+                        _safe_float(st.get("rating")),
                         _safe_float(st.get("acs")),
                         kills,
                         deaths,
                         _safe_int(st.get("assists")),
+                        _safe_int(st.get("plus_minus")),
                         kd,
                         _safe_float(st.get("adr")),
                         _safe_float(st.get("kast")),
+                        _safe_float(st.get("headshot_pct")),
                         _safe_int(st.get("fk")),
                         _safe_int(st.get("fd")),
                     ))

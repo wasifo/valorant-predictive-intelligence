@@ -24,6 +24,7 @@ from datetime import datetime, timedelta
 import pandas as pd
 import streamlit as st
 
+from app.sidebar_nav import render_sidebar_navigation
 import config
 from app.prediction_utils import (
     apply_prediction_filters,
@@ -33,9 +34,12 @@ from app.prediction_utils import (
     load_predictions,
     local_today,
     local_timezone_label,
+    predictions_age_hours,
+    top_confident_picks,
+    upset_candidates,
 )
 from config import PipelineStatus
-from app.styles import inject_css, section_label, status_badge
+from app.styles import inject_css, intel_card, match_status_pill, reason_tag, section_label, status_badge, tier_badge
 
 # ── page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
@@ -62,12 +66,31 @@ _start_scheduler()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  LOAD LIVE DATA
+#  LOAD LIVE DATA  (cached to avoid re-running heavy DB queries on every rerun)
 # ─────────────────────────────────────────────────────────────────────────────
 
-from src.auto_pipeline import get_dashboard_summary
-data = get_dashboard_summary()
-predictions_df = load_predictions()
+@st.cache_data(show_spinner=False, ttl=60)
+def _cached_dashboard_summary() -> dict:
+    from src.auto_pipeline import get_dashboard_summary
+    return get_dashboard_summary()
+
+
+@st.cache_data(show_spinner=False, ttl=120)
+def _cached_predictions() -> pd.DataFrame:
+    return load_predictions()
+
+
+@st.cache_data(show_spinner=False, ttl=120)
+def _cached_daily_intel(limit: int = 4) -> "tuple[pd.DataFrame, dict]":
+    try:
+        from src.daily_intel import load_daily_posts, get_post_summary
+        return load_daily_posts(limit=limit, quality_filter="ok", days_back=2), get_post_summary()
+    except Exception:
+        return pd.DataFrame(), {}
+
+
+data = _cached_dashboard_summary()
+predictions_df = _cached_predictions()
 
 pipeline_status  = data["pipeline_status"]
 pipeline_message = data["pipeline_message"]
@@ -111,75 +134,8 @@ STATUS_BADGE_MAP = {
 ps_label, ps_color = STATUS_BADGE_MAP.get(pipeline_status, ("UNKNOWN", "warn"))
 
 with st.sidebar:
-    st.markdown(
-        """
-        <div style="text-align:center; padding:1.2rem 0 1rem;">
-            <div style="font-family:'Rajdhani',sans-serif; font-size:1.6rem;
-                        font-weight:700; letter-spacing:0.12em; color:#ff4655;">
-                ◈ VAL INTEL
-            </div>
-            <div style="font-size:0.7rem; color:#8888aa; letter-spacing:0.18em;
-                        text-transform:uppercase; margin-top:2px;">
-                Predictive Intelligence
-            </div>
-        </div>
-        <hr style="border-color:rgba(255,70,85,0.2);">
-        """,
-        unsafe_allow_html=True,
-    )
-
-    model_ok = data["model_trained"]
-    sched_ok = data["scheduler_running"]
-
-    st.markdown(
-        f"""
-        <div style="padding:0.4rem 0; font-size:0.82rem; line-height:2.3;">
-            Pipeline &nbsp;{status_badge(ps_label, ps_color)}<br>
-            Model &nbsp;&nbsp;&nbsp;{status_badge("READY" if model_ok else "UNTRAINED",
-                                      "ok" if model_ok else "warn")}<br>
-            Scheduler &nbsp;{status_badge("RUNNING" if sched_ok else "STOPPED",
-                                          "ok" if sched_ok else "warn")}
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    if pipeline_message:
-        st.markdown(
-            f'<div style="font-size:0.78rem; color:#8888aa; padding:0.3rem 0;">'
-            f'{pipeline_message}</div>',
-            unsafe_allow_html=True,
-        )
-
-    st.markdown("<hr style='border-color:rgba(255,255,255,0.06);'>", unsafe_allow_html=True)
-
-    if not is_bootstrapping:
-        if st.button("⚡ Full Update Now", use_container_width=True,
-                     help="Ingest → Elo → Features → Train → Predict"):
-            st.session_state["run_full_update"] = True
-
-    st.markdown("<hr style='border-color:rgba(255,255,255,0.06);'>", unsafe_allow_html=True)
-    st.caption(f"© 2026 VAL INTEL · {datetime.utcnow():%H:%M UTC}")
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-#  FULL UPDATE (sidebar button)
-# ─────────────────────────────────────────────────────────────────────────────
-
-if st.session_state.pop("run_full_update", False):
-    with st.status("Running full pipeline…", expanded=True) as _s:
-        from src.auto_pipeline import update_pipeline
-        _res = update_pipeline(retrain=True)
-        for _line in _res.get("log", []):
-            st.write(_line)
-        _s.update(
-            label=(
-                f"Update complete — {_res['new_matches']} new matches, "
-                f"{_res['predictions']} predictions"
-            ),
-            state="complete" if not _res["errors"] else "error",
-        )
-    st.rerun()
+    render_sidebar_navigation("home")
+    st.caption("Use the System section for pipeline health, scheduler control, and data refresh tools.")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -245,14 +201,14 @@ if is_bootstrapping:
 elif pipeline_status == PipelineStatus.EMPTY:
     st.warning(
         "Database is empty and no bootstrap is running. "
-        "Go to **Data Update** and click **Full Update Pipeline** to initialise.",
+        "Go to **Pipeline Control** and click **Full Update Pipeline** to initialise.",
         icon="⚠️",
     )
 
 elif pipeline_status == PipelineStatus.ERROR:
     st.error(
         f"Pipeline error: {pipeline_message}. "
-        "Check the Activity Log below and try **Data Update → Full Update**.",
+        "Check the Activity Log below and try **Pipeline Control → Full Update Pipeline**.",
         icon="🚨",
     )
 
@@ -376,6 +332,152 @@ st.markdown("<div style='margin-top:0.5rem;'></div>", unsafe_allow_html=True)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+#  INTELLIGENCE BRIEF — key signals at a glance
+# ─────────────────────────────────────────────────────────────────────────────
+
+if not predictions_df.empty:
+    st.markdown(
+        "<hr style='border-color:rgba(255,255,255,0.06); margin:0.5rem 0 1rem;'>",
+        unsafe_allow_html=True,
+    )
+    section_label("Intelligence Brief")
+    st.markdown("<div style='margin-top:0.4rem;'></div>", unsafe_allow_html=True)
+
+    _today_local = local_today()
+    _age_hours = predictions_age_hours()
+
+    # today's match count
+    _today_matches = filtered_predictions_df[
+        filtered_predictions_df["_match_date_local"] == _today_local
+    ] if "_match_date_local" in filtered_predictions_df.columns else pd.DataFrame()
+
+    # top confident pick
+    _top_picks = top_confident_picks(filtered_predictions_df, n=1)
+    _top_pick_html = "—"
+    _top_pick_sub = ""
+    if not _top_picks.empty:
+        _r = _top_picks.iloc[0]
+        _pa = float(_r.get("team_a_win_prob", 0.5))
+        if _pa >= 0.5:
+            _top_pick_html = f"{str(_r.get('team_a','?'))[:16]}"
+            _top_pick_sub = f"{_pa*100:.1f}% · {str(_r.get('team_b',''))[:14]}"
+        else:
+            _top_pick_html = f"{str(_r.get('team_b','?'))[:16]}"
+            _top_pick_sub = f"{(1-_pa)*100:.1f}% · {str(_r.get('team_a',''))[:14]}"
+
+    # upset candidates
+    _upsets = upset_candidates(filtered_predictions_df)
+    _upset_html = str(len(_upsets)) if not _upsets.empty else "0"
+    _upset_sub = "matches vs Elo" if not _upsets.empty else "no alerts"
+
+    # freshness
+    if _age_hours is None:
+        _fresh_val = "—"
+        _fresh_sub = "no data"
+    elif _age_hours < 1:
+        _fresh_val = "<1h"
+        _fresh_sub = "predictions fresh"
+    else:
+        _fresh_val = f"{_age_hours:.0f}h"
+        _fresh_sub = "since last update"
+
+    ib1, ib2, ib3, ib4 = st.columns(4)
+    with ib1:
+        st.markdown(
+            intel_card("Today's Matches", str(len(_today_matches)), "scheduled today", "#00d4ff"),
+            unsafe_allow_html=True,
+        )
+    with ib2:
+        st.markdown(
+            intel_card("Top Pick", _top_pick_html, _top_pick_sub, "#ff4655"),
+            unsafe_allow_html=True,
+        )
+    with ib3:
+        st.markdown(
+            intel_card("Upset Alerts", _upset_html, _upset_sub,
+                       "#ff4655" if not _upsets.empty else "#8888aa"),
+            unsafe_allow_html=True,
+        )
+    with ib4:
+        st.markdown(
+            intel_card("Data Age", _fresh_val, _fresh_sub,
+                       "#00ff94" if _age_hours is not None and _age_hours < 4 else "#ffb347"),
+            unsafe_allow_html=True,
+        )
+    st.markdown("<div style='margin-top:0.5rem;'></div>", unsafe_allow_html=True)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  DAILY INTEL PREVIEW — latest stat cards
+# ─────────────────────────────────────────────────────────────────────────────
+
+try:
+    _intel_posts, _intel_summary = _cached_daily_intel(limit=4)
+
+    if not _intel_posts.empty:
+        st.markdown(
+            "<hr style='border-color:rgba(255,255,255,0.06); margin:0.5rem 0 1rem;'>",
+            unsafe_allow_html=True,
+        )
+        _today_intel = _intel_summary.get("today", 0)
+        section_label(f"Daily Intel · {_today_intel} cards generated today")
+
+        from html import escape as _esc
+        _entity_accent = {"player": "#ff4655", "team": "#00d4ff", "agent": "#00ff94"}
+        _di_cols = st.columns(min(4, len(_intel_posts)))
+        for _di_col, (_, _di_row) in zip(_di_cols, _intel_posts.iterrows()):
+            _rows_data = _di_row.get("rows", [])[:5]
+            _accent = _entity_accent.get(str(_di_row.get("entity_type", "")), "#ff4655")
+            _title = str(_di_row.get("title", ""))
+            _scope_lbl = str(_di_row.get("scope_label", "") or "")
+
+            _items_html = ""
+            for _item in _rows_data:
+                _lbl = _esc(str(_item.get("label", "")))
+                _val = _item.get("value")
+                try:
+                    _fval = float(_val)
+                    _mk = str(_di_row.get("metric_key", ""))
+                    if _mk.endswith("_pct") or _mk in ("kast", "win_rate"):
+                        _val_str = f"{_fval:.1%}"
+                    elif _fval == int(_fval):
+                        _val_str = str(int(_fval))
+                    else:
+                        _val_str = f"{_fval:.2f}"
+                except (TypeError, ValueError):
+                    _val_str = "—"
+                _items_html += (
+                    f'<div style="display:flex; justify-content:space-between; padding:0.25rem 0; '
+                    f'border-bottom:1px solid rgba(255,255,255,0.04); font-size:0.82rem;">'
+                    f'<span style="color:#c8c8e8;">{_lbl}</span>'
+                    f'<span style="color:{_accent}; font-family:\'Share Tech Mono\',monospace;">{_esc(_val_str)}</span>'
+                    f'</div>'
+                )
+
+            _preview_card = (
+                f'<div style="background:#12122a; border:1px solid rgba(255,255,255,0.07); '
+                f'border-top:2px solid {_accent}; border-radius:6px; padding:0.75rem 0.9rem;">'
+                f'<div style="font-family:\'Rajdhani\',sans-serif; font-size:0.88rem; '
+                f'letter-spacing:0.07em; text-transform:uppercase; color:#e8e8f5; '
+                f'margin-bottom:0.15rem;">{_esc(_title)}</div>'
+                f'<div style="font-size:0.68rem; color:#555577; margin-bottom:0.45rem;">{_esc(_scope_lbl)}</div>'
+                + _items_html +
+                f'</div>'
+            )
+            with _di_col:
+                st.markdown(_preview_card, unsafe_allow_html=True)
+
+        st.markdown(
+            '<div style="text-align:right; margin-top:0.3rem;">'
+            '<a href="/Daily_Intel" style="font-size:0.75rem; color:#8888aa; text-decoration:none;">View all →</a>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+except Exception:
+    pass  # daily intel preview is non-critical
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 #  MAIN COLUMNS — predictions + Elo leaderboard
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -390,7 +492,7 @@ with col_left:
         empty_msg = (
             "Predictions will appear here after bootstrap completes."
             if is_bootstrapping else
-            "No predictions yet — go to the Predictions page to generate them."
+            "No predictions yet — go to the Match Intelligence page to generate them."
         )
         st.markdown(
             f"""
@@ -420,6 +522,7 @@ with col_left:
             unsafe_allow_html=True,
         )
     else:
+        from app.prediction_utils import match_status_label
         for _, row in preview_matches.iterrows():
             team_a = str(row.get("team_a", "Team A"))
             team_b = str(row.get("team_b", "Team B"))
@@ -431,8 +534,24 @@ with col_left:
             b_bold = "font-weight:700; color:#00d4ff;" if prob_b > prob_a else "color:#8888aa;"
             event_name = str(row.get("_event_name", "")).strip()
             stage_name = str(row.get("event_series") or row.get("stage") or "").strip()
+            event_tier = str(row.get("event_tier", "") or "").strip()
             local_time_text = format_local_match_time(row.get("_match_dt_local", pd.NaT))
             eta_text = format_match_eta(row.get("_match_dt_local", pd.NaT), row.get("status", ""))
+            status_pill = match_status_pill(match_status_label(row))
+            tier_html = tier_badge(event_tier) if event_tier and event_tier.lower() != "nan" else ""
+
+            header_html = (
+                f'<div style="display:flex; justify-content:space-between; '
+                f'align-items:center; margin-bottom:0.38rem;">'
+                f'<div style="display:flex; gap:5px; align-items:center; '
+                f'flex-wrap:wrap; min-width:0;">'
+                f'{status_pill}'
+                + (f'&nbsp;{tier_html}' if tier_html else '')
+                + (f'<span style="font-size:0.78rem; color:#aaaacc; '
+                   f'white-space:nowrap; overflow:hidden; text-overflow:ellipsis; '
+                   f'max-width:200px;">{event_name}</span>' if event_name else "")
+                + '</div></div>'
+            )
 
             meta_parts = []
             if stage_name and stage_name != event_name:
@@ -443,20 +562,11 @@ with col_left:
                 meta_parts.append(eta_text)
 
             meta_html = ""
-            if event_name or meta_parts:
+            if meta_parts:
                 meta_html = (
-                    '<div style="margin-top:0.42rem;">'
-                    + (
-                        f'<div style="font-size:0.8rem; color:#e8e8f5;">{event_name}</div>'
-                        if event_name else ""
-                    )
-                    + (
-                        '<div style="font-family:\'Share Tech Mono\',monospace; font-size:0.72rem; '
-                        'color:#8888aa; margin-top:0.18rem;">'
-                        + " &nbsp;·&nbsp; ".join(meta_parts)
-                        + "</div>"
-                        if meta_parts else ""
-                    )
+                    '<div style="font-family:\'Share Tech Mono\',monospace; font-size:0.72rem; '
+                    'color:#8888aa; margin-top:0.2rem;">'
+                    + " &nbsp;·&nbsp; ".join(meta_parts)
                     + "</div>"
                 )
 
@@ -464,6 +574,7 @@ with col_left:
                 f"""
                 <div style="background:#1a1a35; border:1px solid rgba(255,255,255,0.05);
                             border-radius:4px; padding:0.75rem 1rem; margin-bottom:0.45rem;">
+                    {header_html}
                     <div style="display:flex; justify-content:space-between; margin-bottom:0.35rem;">
                         <span style="font-family:'Rajdhani',sans-serif; font-size:0.95rem;
                                      letter-spacing:0.04em; {a_bold}">{team_a}</span>
@@ -604,7 +715,7 @@ else:
         rdf[["Date", "Match", "Score", "winner", "event"]].rename(
             columns={"winner": "Winner", "event": "Event"}
         ).reset_index(drop=True),
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 

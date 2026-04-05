@@ -11,9 +11,12 @@ Usage examples:
   python run_pipeline.py evaluate                      # evaluate on holdout set
   python run_pipeline.py predict "Team A" "Team B"     # single match prediction
   python run_pipeline.py predict-upcoming              # predict all upcoming VLR matches
+  python run_pipeline.py stats-refresh                 # rebuild player/map/round stats from cached matches
+  python run_pipeline.py discover-willminder          # save the indexed willminder post catalog
   python run_pipeline.py update                        # ingest + elo + features (no retrain)
   python run_pipeline.py full                          # ingest + elo + features + retrain + predict
   python run_pipeline.py leaderboard                   # show current Elo rankings
+  python run_pipeline.py audit                         # scraper/data completeness audit
 """
 import argparse
 import sys
@@ -104,6 +107,19 @@ def cmd_predict_upcoming(args):
         print(f"\nSaved → {out}")
 
 
+def cmd_stats_refresh(args):
+    from src.ingest import Ingestor
+    ing = Ingestor()
+    ing.refresh_completed_stats(limit=args.limit)
+
+
+def cmd_discover_willminder(args):
+    from src.willminder_discovery import save_willminder_catalog, summarize_catalog_lines
+    catalog = save_willminder_catalog()
+    for line in summarize_catalog_lines(catalog):
+        print(line)
+
+
 def cmd_update(args):
     from src.pipeline import run_full_pipeline
     run_full_pipeline(recent_pages=args.pages, retrain=False, predict_upcoming_matches=False)
@@ -128,6 +144,14 @@ def cmd_leaderboard(args):
         bar = "█" * int((row["elo"] - 1200) / 30)
         print(f"  #{row['rank']:>3}  {row['team_name']:<25} {row['elo']:>7.1f}  {bar}")
     print()
+
+
+def cmd_audit(args):
+    from src.scrape_audit import PIPELINE_AUDIT_PATH, save_pipeline_audit_report, summarize_pipeline_audit_lines
+    report = save_pipeline_audit_report()
+    for line in summarize_pipeline_audit_lines(report):
+        print(line)
+    print(f"[audit] Report saved to {PIPELINE_AUDIT_PATH}")
 
 
 # ── argument parser ───────────────────────────────────────────────────────────
@@ -184,6 +208,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="Reuse cached HTML instead of forcing a fresh schedule fetch",
     )
 
+    # stats-refresh
+    s = sub.add_parser("stats-refresh", help="Rebuild player/map/round stats from cached matches")
+    s.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Optional cap on how many completed matches to refresh",
+    )
+
+    # discover-willminder
+    sub.add_parser("discover-willminder", help="Save indexed/public willminder stat-post catalog")
+
     # update
     s = sub.add_parser("update", help="Ingest + Elo + features (no retrain)")
     s.add_argument("--pages", type=int, default=5)
@@ -195,6 +231,9 @@ def build_parser() -> argparse.ArgumentParser:
     # leaderboard
     s = sub.add_parser("leaderboard", help="Show Elo leaderboard")
     s.add_argument("--top", type=int, default=20)
+
+    # audit
+    sub.add_parser("audit", help="Generate scraper/data completeness audit")
 
     return p
 
@@ -208,9 +247,12 @@ COMMAND_MAP = {
     "evaluate":         cmd_evaluate,
     "predict":          cmd_predict,
     "predict-upcoming": cmd_predict_upcoming,
+    "stats-refresh":    cmd_stats_refresh,
+    "discover-willminder": cmd_discover_willminder,
     "update":           cmd_update,
     "full":             cmd_full,
     "leaderboard":      cmd_leaderboard,
+    "audit":            cmd_audit,
 }
 
 

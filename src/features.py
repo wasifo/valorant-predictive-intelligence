@@ -27,11 +27,24 @@ import pandas as pd
 
 import config
 from src.database import db_conn
+from src.match_metadata import ensure_match_metadata
 
 
 # ── feature column selection ──────────────────────────────────────────────────
 # Columns that are metadata / labels — excluded from the model input matrix.
-EXCLUDE_COLS = {"match_id", "date", "event", "stage", "team_a_id", "team_b_id", "label"}
+EXCLUDE_COLS = {
+    "match_id",
+    "date",
+    "event",
+    "event_name",
+    "event_tier",
+    "event_region",
+    "stage",
+    "stage_name",
+    "team_a_id",
+    "team_b_id",
+    "label",
+}
 
 
 def get_feature_cols(df: pd.DataFrame) -> list[str]:
@@ -46,6 +59,8 @@ def build_feature_matrix(save: bool = True) -> pd.DataFrame:
     Builds the full feature matrix from the DB.
     If save=True, persists as features/features.parquet.
     """
+    ensure_match_metadata(backfill_missing_only=True)
+
     with db_conn() as conn:
         matches   = _load_matches(conn)
         elo_snap  = _load_elo_snapshots(conn)
@@ -87,6 +102,10 @@ def _load_matches(conn) -> pd.DataFrame:
     return pd.read_sql_query(
         """
         SELECT match_id, date, event, stage, bo_type,
+               COALESCE(NULLIF(event_name, ''), event) AS event_name,
+               COALESCE(NULLIF(stage_name, ''), stage) AS stage_name,
+               COALESCE(event_tier, '') AS event_tier,
+               COALESCE(event_region, '') AS event_region,
                team_a_id, team_b_id, team_a_score, team_b_score, winner_id
         FROM   matches
         WHERE  winner_id IS NOT NULL
@@ -163,7 +182,11 @@ def _build_row(
         "match_id": mid,
         "date": date,
         "event": match.get("event", ""),
+        "event_name": match.get("event_name", ""),
+        "event_tier": match.get("event_tier", ""),
+        "event_region": match.get("event_region", ""),
         "stage": match.get("stage", ""),
+        "stage_name": match.get("stage_name", ""),
         "bo_type": match.get("bo_type", 3),
         "team_a_id": a_id,
         "team_b_id": b_id,
@@ -176,7 +199,7 @@ def _build_row(
 
     # derived / combined features
     row["elo_diff"]      = row.get("elo_overall_a", 1500) - row.get("elo_overall_b", 1500)
-    row["stage_encoded"] = _encode_stage(match.get("stage", ""))
+    row["stage_encoded"] = _encode_stage(match.get("stage_name") or match.get("stage", ""))
 
     return row
 

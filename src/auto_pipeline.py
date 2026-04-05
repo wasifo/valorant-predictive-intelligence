@@ -499,6 +499,7 @@ def generate_predictions() -> pd.DataFrame:
 
     try:
         from src.predict import predict_from_vlr_upcoming
+        from src.scrape_audit import save_pipeline_audit_report, summarize_pipeline_audit_lines
         ok, txt, df = _capture(predict_from_vlr_upcoming)
         if df is None or df.empty:
             state.add_log("predict", "skipped",
@@ -508,6 +509,9 @@ def generate_predictions() -> pd.DataFrame:
         out_dir = Path(config.DATA_CLEAN)
         out_dir.mkdir(parents=True, exist_ok=True)
         df.to_csv(out_dir / "predictions_latest.csv", index=False)
+        audit_report = save_pipeline_audit_report()
+        for line in summarize_pipeline_audit_lines(audit_report):
+            print(line)
 
         state.set_last_predict(len(df))
         unique_events = int(df["event"].nunique()) if "event" in df.columns else 0

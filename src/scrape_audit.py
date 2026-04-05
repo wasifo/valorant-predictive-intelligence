@@ -1,30 +1,48 @@
 from __future__ import annotations
 
+import csv
 import json
 import re
+import sqlite3
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+import config
+
 
 MAJOR_VCT_REGIONS = ("Americas", "EMEA", "Pacific", "China")
+PIPELINE_AUDIT_PATH = Path(config.DATA_CLEAN) / "pipeline_audit_report.json"
 
 
 def infer_event_metadata(name: str) -> dict[str, str]:
     text = (name or "").strip()
     lower = text.lower()
 
-    if lower.startswith("vct ") or lower.startswith("valorant masters") or lower.startswith("valorant champions"):
-        tier = "VCT"
+    if "game changers" in lower:
+        tier = "Game Changers"
     elif lower.startswith("challengers"):
         tier = "Challengers"
-    elif lower.startswith("game changers"):
-        tier = "Game Changers"
     elif "collegiate" in lower:
         tier = "Collegiate"
+    elif (
+        lower.startswith("vct ")
+        or lower.startswith("champions tour")
+        or lower.startswith("valorant masters")
+        or lower.startswith("valorant champions")
+    ):
+        tier = "VCT"
     else:
         tier = "Other"
+
+    region = ""
+    if (
+        lower.startswith("valorant masters")
+        or lower.startswith("valorant champions")
+        or "game changers championship" in lower
+    ):
+        region = "International"
 
     region_patterns = (
         ("Americas", r"\bamericas\b"),
@@ -32,14 +50,20 @@ def infer_event_metadata(name: str) -> dict[str, str]:
         ("Pacific", r"\bpacific\b"),
         ("China", r"\bchina\b|\bcn\b"),
         ("Brazil", r"\bbrazil\b"),
+        ("Saudi Arabia", r"\bsaudi\b|\bsaudi arabia\b"),
         ("North America", r"\bnorth america\b"),
         ("LATAM North", r"\blatam north\b"),
         ("LATAM South", r"\blatam south\b"),
+        ("Denmark", r"\bdenmark\b"),
+        ("Italy", r"\bitaly\b"),
         ("Japan", r"\bjapan\b"),
         ("Korea", r"\bkorea\b"),
+        ("Philippines", r"\bphilippines\b"),
+        ("Poland", r"\bpoland\b|\bpuchar sławy\b"),
         ("Southeast Asia", r"\bsoutheast asia\b|\bsea\b"),
         ("Oceania", r"\boceania\b|\boce\b"),
         ("Türkiye", r"\btürkiye\b|\bturkiye\b|\bturkey\b"),
+        ("Vietnam", r"\bvietnam\b"),
         ("DACH", r"\bdach\b"),
         ("France", r"\bfrance\b"),
         ("Spain", r"\bspain\b"),
@@ -47,11 +71,11 @@ def infer_event_metadata(name: str) -> dict[str, str]:
         ("South Asia", r"\bsouth asia\b"),
     )
 
-    region = ""
-    for candidate, pattern in region_patterns:
-        if re.search(pattern, lower):
-            region = candidate
-            break
+    if not region:
+        for candidate, pattern in region_patterns:
+            if re.search(pattern, lower):
+                region = candidate
+                break
 
     return {
         "event_tier": tier,
@@ -273,6 +297,254 @@ def summarize_report_lines(report: dict[str, Any]) -> list[str]:
         lines.append(f"[scraper][warn] {warning}")
 
     return lines
+
+
+def build_pipeline_audit_report() -> dict[str, Any]:
+    from src.database import initialize_db
+    from src.match_metadata import ensure_match_metadata
+
+    initialize_db()
+    ensure_match_metadata(backfill_missing_only=True)
+
+    schedule_report_path = Path(config.DATA_CLEAN) / "upcoming_scrape_report.json"
+    schedule_report = load_previous_report(schedule_report_path)
+
+    dataset_summary = _collect_dataset_summary(Path(config.DB_PATH))
+    predictions_summary = _collect_predictions_summary(Path(config.DATA_CLEAN) / "predictions_latest.csv")
+
+    major_region_presence = {}
+    for region in MAJOR_VCT_REGIONS:
+        major_region_presence[region] = {
+            "schedule": region in (schedule_report.get("found_major_regions") or []),
+            "dataset": dataset_summary["counts_by_region"].get(region, 0) > 0,
+            "predictions": predictions_summary["counts_by_region"].get(region, 0) > 0,
+        }
+
+    warnings = list(schedule_report.get("warnings") or [])
+    if dataset_summary["missing_region_count"]:
+        warnings.append(
+            f"Completed match dataset has {dataset_summary['missing_region_count']} rows with missing region metadata."
+        )
+    if dataset_summary["missing_tier_count"]:
+        warnings.append(
+            f"Completed match dataset has {dataset_summary['missing_tier_count']} rows with missing tier metadata."
+        )
+    if predictions_summary["missing_region_count"]:
+        warnings.append(
+            f"Saved predictions have {predictions_summary['missing_region_count']} rows with missing region metadata."
+        )
+    if predictions_summary["missing_tier_count"]:
+        warnings.append(
+            f"Saved predictions have {predictions_summary['missing_tier_count']} rows with missing tier metadata."
+        )
+
+    report = {
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "schedule_scrape": {
+            "matches_scraped": int(schedule_report.get("matches_scraped", 0) or 0),
+            "events_scraped": int(schedule_report.get("unique_event_count", 0) or 0),
+            "event_names_detected": list(schedule_report.get("unique_events") or []),
+            "counts_by_region": dict(schedule_report.get("counts_by_region") or {}),
+            "counts_by_tier": dict(schedule_report.get("counts_by_tier") or {}),
+            "missing_datetime_count": int(schedule_report.get("missing_datetime_count", 0) or 0),
+            "missing_match_date_count": int(schedule_report.get("missing_match_date_count", 0) or 0),
+            "warnings": list(schedule_report.get("warnings") or []),
+        },
+        "dataset": dataset_summary,
+        "predictions": predictions_summary,
+        "major_region_presence": major_region_presence,
+        "warnings": warnings,
+    }
+    return report
+
+
+def save_pipeline_audit_report(report: dict[str, Any] | None = None) -> dict[str, Any]:
+    final_report = report or build_pipeline_audit_report()
+    save_report(final_report, PIPELINE_AUDIT_PATH)
+    return final_report
+
+
+def summarize_pipeline_audit_lines(report: dict[str, Any]) -> list[str]:
+    dataset = report.get("dataset", {})
+    predictions = report.get("predictions", {})
+    lines = [
+        (
+            "[audit] Completed matches: "
+            f"{dataset.get('matches_scraped', 0)} across {dataset.get('events_scraped', 0)} events."
+        ),
+        (
+            "[audit] Saved predictions: "
+            f"{predictions.get('matches_scraped', 0)} across {predictions.get('events_scraped', 0)} events."
+        ),
+    ]
+
+    missing_regions = dataset.get("missing_region_count", 0)
+    missing_tiers = dataset.get("missing_tier_count", 0)
+    if missing_regions or missing_tiers:
+        lines.append(
+            "[audit][warn] Dataset metadata gaps: "
+            f"region={missing_regions}, tier={missing_tiers}"
+        )
+
+    for region, presence in (report.get("major_region_presence") or {}).items():
+        if not all(presence.values()):
+            lines.append(
+                f"[audit][warn] {region}: schedule={presence.get('schedule')} "
+                f"dataset={presence.get('dataset')} predictions={presence.get('predictions')}"
+            )
+
+    return lines
+
+
+def _collect_dataset_summary(db_path: Path) -> dict[str, Any]:
+    if not db_path.exists():
+        return {
+            "matches_scraped": 0,
+            "events_scraped": 0,
+            "event_names_detected": [],
+            "counts_by_region": {},
+            "counts_by_tier": {},
+            "missing_event_name_count": 0,
+            "missing_region_count": 0,
+            "missing_tier_count": 0,
+        }
+
+    conn = sqlite3.connect(str(db_path))
+    conn.row_factory = sqlite3.Row
+    try:
+        matches_scraped = conn.execute(
+            "SELECT COUNT(*) AS n FROM matches WHERE winner_id IS NOT NULL"
+        ).fetchone()["n"]
+        event_names_detected = [
+            row["event_name"]
+            for row in conn.execute(
+                """
+                SELECT COALESCE(NULLIF(event_name, ''), event) AS event_name
+                FROM matches
+                WHERE winner_id IS NOT NULL
+                GROUP BY COALESCE(NULLIF(event_name, ''), event)
+                ORDER BY COUNT(*) DESC, event_name ASC
+                """
+            ).fetchall()
+            if str(row["event_name"] or "").strip()
+        ]
+        counts_by_region = _counter_from_rows(
+            conn.execute(
+                """
+                SELECT COALESCE(NULLIF(event_region, ''), 'Unknown') AS label, COUNT(*) AS n
+                FROM matches
+                WHERE winner_id IS NOT NULL
+                GROUP BY COALESCE(NULLIF(event_region, ''), 'Unknown')
+                """
+            ).fetchall()
+        )
+        counts_by_tier = _counter_from_rows(
+            conn.execute(
+                """
+                SELECT COALESCE(NULLIF(event_tier, ''), 'Unknown') AS label, COUNT(*) AS n
+                FROM matches
+                WHERE winner_id IS NOT NULL
+                GROUP BY COALESCE(NULLIF(event_tier, ''), 'Unknown')
+                """
+            ).fetchall()
+        )
+        missing_event_name_count = conn.execute(
+            """
+            SELECT COUNT(*) AS n
+            FROM matches
+            WHERE winner_id IS NOT NULL
+              AND COALESCE(NULLIF(event_name, ''), NULLIF(event, '')) IS NULL
+            """
+        ).fetchone()["n"]
+        missing_region_count = conn.execute(
+            """
+            SELECT COUNT(*) AS n
+            FROM matches
+            WHERE winner_id IS NOT NULL
+              AND COALESCE(NULLIF(event_region, ''), '') = ''
+            """
+        ).fetchone()["n"]
+        missing_tier_count = conn.execute(
+            """
+            SELECT COUNT(*) AS n
+            FROM matches
+            WHERE winner_id IS NOT NULL
+              AND COALESCE(NULLIF(event_tier, ''), '') = ''
+            """
+        ).fetchone()["n"]
+    finally:
+        conn.close()
+
+    return {
+        "matches_scraped": int(matches_scraped or 0),
+        "events_scraped": len(event_names_detected),
+        "event_names_detected": event_names_detected,
+        "counts_by_region": counts_by_region,
+        "counts_by_tier": counts_by_tier,
+        "missing_event_name_count": int(missing_event_name_count or 0),
+        "missing_region_count": int(missing_region_count or 0),
+        "missing_tier_count": int(missing_tier_count or 0),
+    }
+
+
+def _collect_predictions_summary(predictions_path: Path) -> dict[str, Any]:
+    if not predictions_path.exists():
+        return {
+            "matches_scraped": 0,
+            "events_scraped": 0,
+            "event_names_detected": [],
+            "counts_by_region": {},
+            "counts_by_tier": {},
+            "missing_event_name_count": 0,
+            "missing_region_count": 0,
+            "missing_tier_count": 0,
+        }
+
+    counts_by_region = Counter()
+    counts_by_tier = Counter()
+    event_names = set()
+    missing_event_name_count = 0
+    missing_region_count = 0
+    missing_tier_count = 0
+    row_count = 0
+
+    with predictions_path.open("r", encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        for row in reader:
+            row_count += 1
+            event_name = (row.get("event_name") or row.get("event") or "").strip()
+            region = (row.get("region") or row.get("event_region") or "").strip()
+            tier = (row.get("event_tier") or "").strip()
+            if event_name:
+                event_names.add(event_name)
+            else:
+                missing_event_name_count += 1
+            if region:
+                counts_by_region[region] += 1
+            else:
+                missing_region_count += 1
+            if tier:
+                counts_by_tier[tier] += 1
+            else:
+                missing_tier_count += 1
+
+    return {
+        "matches_scraped": row_count,
+        "events_scraped": len(event_names),
+        "event_names_detected": sorted(event_names),
+        "counts_by_region": dict(sorted(counts_by_region.items())),
+        "counts_by_tier": dict(sorted(counts_by_tier.items())),
+        "missing_event_name_count": missing_event_name_count,
+        "missing_region_count": missing_region_count,
+        "missing_tier_count": missing_tier_count,
+    }
+
+
+def _counter_from_rows(rows: list[Any]) -> dict[str, int]:
+    return {
+        str(row["label"]): int(row["n"])
+        for row in rows
+    }
 
 
 def _parse_event_date_piece(piece: str, *, year: int, default_month: int | None = None) -> date | None:

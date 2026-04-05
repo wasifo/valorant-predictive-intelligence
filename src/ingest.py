@@ -20,6 +20,7 @@ from tqdm import tqdm
 
 import config
 from src.database import db_conn, initialize_db
+from src.match_metadata import normalize_match_metadata
 from src.scraper import VLRScraper
 
 
@@ -71,9 +72,77 @@ class Ingestor:
             return False
         detail = self.scraper.get_match_detail(match_id, url=url)
         if detail:
-            self._store_match_detail(detail)
+            self._store_match_detail(detail, replace_existing=False)
             return True
         return False
+
+    def refresh_match(self, match_id: str, url: Optional[str] = None) -> bool:
+        """Re-parse and replace stored stats for a single match."""
+        detail = self.scraper.get_match_detail(match_id, url=url)
+        if not detail:
+            return False
+        self._store_match_detail(detail, replace_existing=True)
+        return True
+
+    def cleanup_orphaned_stats(self) -> dict:
+        with db_conn() as conn:
+            orphan_player_rows = conn.execute(
+                """
+                SELECT COUNT(*)
+                FROM player_map_stats
+                WHERE map_id NOT IN (SELECT map_id FROM maps)
+                """
+            ).fetchone()[0]
+            orphan_round_rows = conn.execute(
+                """
+                SELECT COUNT(*)
+                FROM map_rounds
+                WHERE map_id NOT IN (SELECT map_id FROM maps)
+                """
+            ).fetchone()[0]
+
+            conn.execute(
+                "DELETE FROM player_map_stats WHERE map_id NOT IN (SELECT map_id FROM maps)"
+            )
+            conn.execute(
+                "DELETE FROM map_rounds WHERE map_id NOT IN (SELECT map_id FROM maps)"
+            )
+
+        return {
+            "player_map_stats": int(orphan_player_rows or 0),
+            "map_rounds": int(orphan_round_rows or 0),
+        }
+
+    def refresh_completed_stats(self, limit: Optional[int] = None) -> dict:
+        """Rebuild map/player/round stats for completed matches using cached match pages."""
+        with db_conn() as conn:
+            rows = conn.execute(
+                """
+                SELECT match_id, vlr_url
+                FROM matches
+                WHERE winner_id IS NOT NULL
+                ORDER BY date DESC
+                """
+            ).fetchall()
+
+        if limit is not None:
+            rows = rows[: max(int(limit), 0)]
+
+        refreshed = 0
+        failed = 0
+        for row in tqdm(rows, desc="Refreshing match stats"):
+            if self.refresh_match(str(row["match_id"]), url=row["vlr_url"]):
+                refreshed += 1
+            else:
+                failed += 1
+
+        cleanup = self.cleanup_orphaned_stats()
+        print(
+            f"[ingest] Refreshed stats for {refreshed} match(es); {failed} failed; "
+            f"removed {cleanup.get('player_map_stats', 0)} orphan player rows and "
+            f"{cleanup.get('map_rounds', 0)} orphan round rows."
+        )
+        return {"refreshed": refreshed, "failed": failed, **cleanup}
 
     # ── internal helpers ──────────────────────────────────────────────────────
 
@@ -89,7 +158,7 @@ class Ingestor:
             # Fill in event_id from stub if not parsed from detail page
             if event_id and not detail.get("event_id"):
                 detail["event_id"] = event_id
-            self._store_match_detail(detail)
+            self._store_match_detail(detail, replace_existing=False)
             new_count += 1
         print(f"[ingest] {new_count} new matches stored.")
         return new_count
@@ -101,7 +170,7 @@ class Ingestor:
             ).fetchone()
         return row is not None
 
-    def _store_match_detail(self, d: dict) -> None:
+    def _store_match_detail(self, d: dict, *, replace_existing: bool) -> None:
         team_a_name = d.get("team_a", "")
         team_b_name = d.get("team_b", "")
         if not team_a_name or not team_b_name:
@@ -113,21 +182,48 @@ class Ingestor:
         score_a = d.get("score_a") or 0
         score_b = d.get("score_b") or 0
         winner_id = team_a_id if score_a > score_b else (team_b_id if score_b > score_a else None)
+        metadata = normalize_match_metadata(
+            event=d.get("event", ""),
+            stage=d.get("stage", ""),
+            vlr_url=d.get("url", ""),
+        )
 
         with db_conn() as conn:
             # upsert teams
             for tid, tname in [(team_a_id, team_a_name), (team_b_id, team_b_name)]:
                 conn.execute(
-                    "INSERT OR IGNORE INTO teams(team_id, team_name) VALUES(?,?)",
+                    """
+                    INSERT INTO teams(team_id, team_name)
+                    VALUES(?, ?)
+                    ON CONFLICT(team_id) DO UPDATE SET
+                        team_name = excluded.team_name
+                    """,
                     (tid, tname),
                 )
 
-            # insert match
+            # upsert match
             conn.execute("""
-                INSERT OR IGNORE INTO matches
+                INSERT INTO matches
                   (match_id, date, event, event_id, stage, bo_type,
-                   team_a_id, team_b_id, team_a_score, team_b_score, winner_id, vlr_url)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                   team_a_id, team_b_id, team_a_score, team_b_score, winner_id, vlr_url,
+                   event_name, stage_name, event_tier, event_region)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(match_id) DO UPDATE SET
+                    date = excluded.date,
+                    event = excluded.event,
+                    event_id = excluded.event_id,
+                    stage = excluded.stage,
+                    bo_type = excluded.bo_type,
+                    team_a_id = excluded.team_a_id,
+                    team_b_id = excluded.team_b_id,
+                    team_a_score = excluded.team_a_score,
+                    team_b_score = excluded.team_b_score,
+                    winner_id = excluded.winner_id,
+                    vlr_url = excluded.vlr_url,
+                    event_name = COALESCE(NULLIF(excluded.event_name, ''), matches.event_name),
+                    stage_name = COALESCE(NULLIF(excluded.stage_name, ''), matches.stage_name),
+                    event_tier = COALESCE(NULLIF(excluded.event_tier, ''), matches.event_tier),
+                    event_region = COALESCE(NULLIF(excluded.event_region, ''), matches.event_region)
             """, (
                 d["match_id"],
                 _parse_date(d.get("date", "")),
@@ -139,16 +235,40 @@ class Ingestor:
                 score_a, score_b,
                 winner_id,
                 d.get("url", ""),
+                metadata["event_name"],
+                metadata["stage_name"],
+                metadata["event_tier"],
+                metadata["event_region"],
             ))
 
+            if replace_existing:
+                map_rows = conn.execute(
+                    "SELECT map_id FROM maps WHERE match_id=?",
+                    (d["match_id"],),
+                ).fetchall()
+                map_ids = [row["map_id"] for row in map_rows]
+                if map_ids:
+                    placeholders = ",".join("?" for _ in map_ids)
+                    conn.execute(
+                        f"DELETE FROM map_rounds WHERE map_id IN ({placeholders})",
+                        map_ids,
+                    )
+                    conn.execute(
+                        f"DELETE FROM player_map_stats WHERE map_id IN ({placeholders})",
+                        map_ids,
+                    )
+                conn.execute("DELETE FROM maps WHERE match_id=?", (d["match_id"],))
+
             # insert maps
+            map_ids_by_number: dict[int, int] = {}
+            map_ids_by_name: dict[str, int] = {}
             for mp in d.get("maps", []):
                 map_name = mp.get("map_name", "")
                 ms_a = mp.get("score_a") or 0
                 ms_b = mp.get("score_b") or 0
                 map_winner = team_a_id if ms_a > ms_b else (team_b_id if ms_b > ms_a else None)
 
-                conn.execute("""
+                cur = conn.execute("""
                     INSERT INTO maps
                       (match_id, map_number, map_name, team_a_rounds, team_b_rounds, winner_id)
                     VALUES (?,?,?,?,?,?)
@@ -159,6 +279,12 @@ class Ingestor:
                     ms_a, ms_b,
                     map_winner,
                 ))
+                map_id = int(cur.lastrowid)
+                map_number = mp.get("map_number")
+                if map_number is not None:
+                    map_ids_by_number[int(map_number)] = map_id
+                if map_name:
+                    map_ids_by_name[str(map_name).strip().lower()] = map_id
 
             # insert player stats
             for stat in d.get("player_stats", []):
@@ -168,42 +294,83 @@ class Ingestor:
                 pid = player_id_from_handle(handle)
 
                 conn.execute(
-                    "INSERT OR IGNORE INTO players(player_id, player_handle) VALUES(?,?)",
-                    (pid, handle),
+                    """
+                    INSERT INTO players(player_id, player_handle, country)
+                    VALUES (?, ?, NULLIF(?, ''))
+                    ON CONFLICT(player_id) DO UPDATE SET
+                        player_handle = excluded.player_handle,
+                        country = COALESCE(NULLIF(excluded.country, ''), players.country)
+                    """,
+                    (pid, handle, stat.get("country", "")),
                 )
 
                 # Resolve team from label (best-effort)
                 label = stat.get("team_label", "")
                 team_id = _resolve_team(label, team_a_id, team_a_name, team_b_id, team_b_name)
 
-                # Find map_id for this match + map_name
-                map_name = stat.get("map_name", "all")
-                map_row = conn.execute(
-                    "SELECT map_id FROM maps WHERE match_id=? AND map_name=? LIMIT 1",
-                    (d["match_id"], map_name),
-                ).fetchone()
-                if not map_row:
+                map_id = None
+                if stat.get("map_number") is not None:
+                    map_id = map_ids_by_number.get(int(stat["map_number"]))
+                if map_id is None:
+                    map_id = map_ids_by_name.get(str(stat.get("map_name", "")).strip().lower())
+                if map_id is None:
                     continue
-                map_id = map_row["map_id"]
 
                 conn.execute("""
                     INSERT INTO player_map_stats
-                      (map_id, player_id, team_id, agent, acs, kills, deaths, assists,
-                       kd_ratio, adr, kast, first_kills, first_deaths)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+                      (map_id, player_id, team_id, agent, rating, acs, kills, deaths, assists,
+                       plus_minus, kd_ratio, adr, kast, headshot_pct, first_kills, first_deaths)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 """, (
                     map_id, pid, team_id,
                     stat.get("agent"),
+                    stat.get("rating"),
                     stat.get("acs"),
                     stat.get("kills"),
                     stat.get("deaths"),
                     stat.get("assists"),
+                    stat.get("plus_minus"),
                     stat.get("kd_ratio"),
                     stat.get("adr"),
                     stat.get("kast"),
+                    stat.get("headshot_pct"),
                     stat.get("fk"),
                     stat.get("fd"),
                 ))
+
+            for round_info in d.get("map_rounds", []):
+                map_id = None
+                if round_info.get("map_number") is not None:
+                    map_id = map_ids_by_number.get(int(round_info["map_number"]))
+                if map_id is None:
+                    map_id = map_ids_by_name.get(str(round_info.get("map_name", "")).strip().lower())
+                if map_id is None:
+                    continue
+
+                winning_team_side = str(round_info.get("winning_team_side", "")).strip().lower()
+                winning_team_id = (
+                    team_a_id if winning_team_side == "a"
+                    else team_b_id if winning_team_side == "b"
+                    else None
+                )
+
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO map_rounds
+                      (map_id, round_number, winning_team_id, winning_side, win_type,
+                       score_a_after, score_b_after)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        map_id,
+                        round_info.get("round_number"),
+                        winning_team_id,
+                        round_info.get("winning_side"),
+                        round_info.get("win_type"),
+                        round_info.get("score_a_after"),
+                        round_info.get("score_b_after"),
+                    ),
+                )
 
 
 # ── utility ───────────────────────────────────────────────────────────────────

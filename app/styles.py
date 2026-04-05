@@ -47,33 +47,124 @@ html, body, [data-testid="stAppViewContainer"] {
     background: var(--bg-primary) !important;
 }
 
-/* ── Sidebar ──────────────────────────────────────────────────────────── */
+/* ── Sidebar shell ────────────────────────────────────────────────────── */
 [data-testid="stSidebar"] {
     background: var(--bg-secondary) !important;
-    border-right: 1px solid var(--border) !important;
+    border-right: 1px solid rgba(255,255,255,0.05) !important;
 }
 [data-testid="stSidebar"] .stMarkdown,
 [data-testid="stSidebar"] label,
 [data-testid="stSidebar"] p {
     color: var(--text-primary) !important;
 }
-[data-testid="stSidebarNav"] a {
-    color: var(--text-muted) !important;
-    font-family: 'Rajdhani', sans-serif !important;
-    font-size: 0.95rem !important;
-    letter-spacing: 0.04em !important;
-    text-transform: uppercase !important;
-    font-weight: 600 !important;
-    transition: color 0.2s ease !important;
+
+/* ── Nav logo ─────────────────────────────────────────────────────────── */
+.nav-logo {
+    padding: 1.1rem 1rem 0.9rem;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    line-height: 1.2;
 }
-[data-testid="stSidebarNav"] a:hover {
-    color: var(--accent) !important;
+.nav-logo-mark { color: var(--accent); margin-right: 2px; }
+.nav-logo-sub {
+    font-size: 0.66rem;
+    color: #555577;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    font-weight: 400;
+    margin-top: 2px;
 }
-[data-testid="stSidebarNav"] a[aria-current="page"] {
-    color: var(--accent) !important;
+
+/* ── Section labels ───────────────────────────────────────────────────── */
+.nav-section-label {
+    padding: 0.85rem 0.9rem 0.25rem;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #44445a;
+    border-top: 1px solid rgba(255,255,255,0.04);
+    margin-top: 0.25rem;
+}
+
+/* ── Page links — clean linear nav items ──────────────────────────────── */
+[data-testid="stSidebar"] [data-testid="stPageLink"] > a,
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] > a {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.55rem !important;
+    padding: 0.38rem 0.9rem !important;
+    border-radius: 0 !important;
+    border: none !important;
+    border-left: 2px solid transparent !important;
+    background: transparent !important;
+    color: #7777a0 !important;
+    font-family: 'Inter', system-ui, sans-serif !important;
+    font-size: 0.855rem !important;
+    font-weight: 400 !important;
+    letter-spacing: 0.01em !important;
+    text-transform: none !important;
+    text-decoration: none !important;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease !important;
+    margin: 0 !important;
+    width: 100% !important;
+    box-shadow: none !important;
+}
+[data-testid="stSidebar"] [data-testid="stPageLink"] > a:hover,
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] > a:hover {
+    background: rgba(255,255,255,0.035) !important;
+    color: #c8c8e0 !important;
+    border-left-color: rgba(255,70,85,0.28) !important;
+    text-decoration: none !important;
+}
+[data-testid="stSidebar"] [data-testid="stPageLink"] > a[aria-current="page"],
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] > a[aria-current="page"] {
+    background: rgba(255,70,85,0.07) !important;
+    color: #e8e8f5 !important;
     border-left: 2px solid var(--accent) !important;
-    padding-left: 8px !important;
+    font-weight: 500 !important;
 }
+
+/* ── Sidebar buttons (query_params drill-down only) ───────────────────── */
+[data-testid="stSidebar"] .stButton > button {
+    background: transparent !important;
+    border: none !important;
+    border-left: 2px solid transparent !important;
+    border-radius: 0 !important;
+    color: #7777a0 !important;
+    font-family: 'Inter', system-ui, sans-serif !important;
+    font-size: 0.855rem !important;
+    font-weight: 400 !important;
+    letter-spacing: 0.01em !important;
+    text-transform: none !important;
+    padding: 0.38rem 0.9rem !important;
+    text-align: left !important;
+    justify-content: flex-start !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    width: 100% !important;
+    transition: background 0.14s, color 0.14s, border-color 0.14s !important;
+}
+[data-testid="stSidebar"] .stButton > button:hover {
+    background: rgba(255,255,255,0.035) !important;
+    color: #c8c8e0 !important;
+    border-left-color: rgba(255,70,85,0.28) !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+[data-testid="stSidebar"] .stButton > button:disabled {
+    background: rgba(255,70,85,0.07) !important;
+    color: #e8e8f5 !important;
+    border-left: 2px solid var(--accent) !important;
+    opacity: 1 !important;
+}
+
+/* Hide Streamlit's default sidebar nav (we use our own) */
+[data-testid="stSidebarNav"] { display: none !important; }
 
 /* ── Headings ─────────────────────────────────────────────────────────── */
 h1, h2, h3 {
@@ -197,6 +288,46 @@ hr {
     color: var(--accent) !important;
     border-bottom-color: var(--accent) !important;
 }
+
+/* ── Top filter bar ───────────────────────────────────────────────────── */
+.filter-bar-label {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #44445a;
+    padding: 0.1rem 0 0.4rem;
+}
+/* Tighten expanders used inside the filter bar */
+.filter-expander-inner [data-testid="stExpander"] {
+    border: 1px solid rgba(255,255,255,0.05) !important;
+    background: rgba(255,255,255,0.015) !important;
+    border-radius: 4px !important;
+}
+/* Shrink radio labels in filter row */
+.filter-bar-label + div [data-testid="stRadio"] label,
+[data-testid="stRadio"] p {
+    font-size: 0.82rem !important;
+    color: var(--text-muted) !important;
+}
+/* Filter row separator */
+.filter-bar-sep {
+    border: none;
+    border-top: 1px solid rgba(255,255,255,0.05);
+    margin: 0.5rem 0 1rem;
+}
+/* Active filter badge strip */
+.filter-active-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+    padding: 0.3rem 0 0.6rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72rem;
+    color: #555577;
+}
 </style>
 """
 
@@ -310,4 +441,76 @@ def section_label(text: str) -> None:
         f'font-size:0.75rem; letter-spacing:0.14em; text-transform:uppercase; '
         f'margin:0 0 0.4rem;">{text}</p>',
         unsafe_allow_html=True,
+    )
+
+
+def match_status_pill(status_label: str) -> str:
+    """Return HTML for a match status pill (LIVE/TODAY/UPCOMING/COMPLETED)."""
+    configs = {
+        "LIVE":      ("#ff4655", "rgba(255,70,85,0.18)", "● "),
+        "TODAY":     ("#00d4ff", "rgba(0,212,255,0.14)", ""),
+        "UPCOMING":  ("#7e5bef", "rgba(126,91,239,0.12)", ""),
+        "COMPLETED": ("#8888aa", "rgba(136,136,170,0.08)", ""),
+    }
+    fg, bg, prefix = configs.get(status_label, configs["UPCOMING"])
+    return (
+        f'<span style="background:{bg}; color:{fg}; border:1px solid {fg}66; '
+        f'border-radius:2px; font-family:\'Share Tech Mono\',monospace; '
+        f'font-size:0.67rem; padding:2px 7px; letter-spacing:0.1em; font-weight:700;">'
+        f'{prefix}{status_label}</span>'
+    )
+
+
+def tier_badge(tier_text: str) -> str:
+    """Return HTML for a tournament tier badge (S-Tier, A-Tier, etc.)."""
+    t = str(tier_text).strip().upper()
+    if not t or t in ("NAN", ""):
+        return ""
+    tier_configs = {
+        "S-TIER": ("#ffd700", "rgba(255,215,0,0.1)"),
+        "A-TIER": ("#00d4ff", "rgba(0,212,255,0.1)"),
+        "B-TIER": ("#7e5bef", "rgba(126,91,239,0.1)"),
+        "C-TIER": ("#8888aa", "rgba(136,136,170,0.08)"),
+    }
+    fg, bg = tier_configs.get(t, ("#8888aa", "rgba(136,136,170,0.08)"))
+    return (
+        f'<span style="background:{bg}; color:{fg}; border:1px solid {fg}44; '
+        f'border-radius:2px; font-family:\'Share Tech Mono\',monospace; '
+        f'font-size:0.63rem; padding:1px 6px; letter-spacing:0.08em;">'
+        f'{tier_text}</span>'
+    )
+
+
+def reason_tag(text: str) -> str:
+    """Return HTML for a small context reason tag."""
+    tag_colors = {
+        "Elo edge":        "#00d4ff",
+        "Form edge":       "#00ff94",
+        "High confidence": "#ffd700",
+        "Upset pick":      "#ff4655",
+    }
+    color = tag_colors.get(text, "#8888aa")
+    return (
+        f'<span style="background:rgba(255,255,255,0.04); color:{color}; '
+        f'border:1px solid {color}33; border-radius:2px; '
+        f'font-family:\'Share Tech Mono\',monospace; font-size:0.63rem; '
+        f'padding:1px 6px; letter-spacing:0.06em;">{text}</span>'
+    )
+
+
+def intel_card(title: str, value: str, subtitle: str = "", accent: str = "#ff4655") -> str:
+    """Return HTML for a compact intelligence brief card."""
+    return (
+        f'<div style="background:#1a1a35; border:1px solid rgba(255,255,255,0.06); '
+        f'border-top:2px solid {accent}; border-radius:4px; '
+        f'padding:0.85rem 1rem; text-align:center;">'
+        f'<div style="font-family:\'Rajdhani\',sans-serif; font-size:0.7rem; '
+        f'letter-spacing:0.14em; color:#8888aa; text-transform:uppercase; '
+        f'margin-bottom:0.3rem;">{title}</div>'
+        f'<div style="font-family:\'Share Tech Mono\',monospace; font-size:1.35rem; '
+        f'color:{accent}; line-height:1.2;">{value}</div>'
+        + (f'<div style="font-size:0.72rem; color:#8888aa; margin-top:0.25rem; '
+           f'white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{subtitle}</div>'
+           if subtitle else "")
+        + '</div>'
     )

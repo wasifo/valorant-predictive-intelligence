@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from src.predict import _is_usable_upcoming_match, predict_upcoming
@@ -89,9 +91,11 @@ SAMPLE_MATCHES_HTML = """
 
 class UpcomingParserTests(unittest.TestCase):
     def test_get_upcoming_match_stubs_parses_live_card_shape(self):
-        scraper = VLRScraper(use_cache=False)
-        with patch.object(VLRScraper, "_fetch", return_value=SAMPLE_MATCHES_HTML):
-            stubs = scraper.get_upcoming_match_stubs()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            scraper = VLRScraper(use_cache=False)
+            with patch.object(VLRScraper, "UPCOMING_REPORT_PATH", Path(tmpdir) / "upcoming_scrape_report.json"):
+                with patch.object(VLRScraper, "_fetch", return_value=SAMPLE_MATCHES_HTML):
+                    stubs = scraper.get_upcoming_match_stubs()
 
         self.assertEqual(len(stubs), 2)
 

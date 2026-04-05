@@ -103,6 +103,7 @@ def _run_loop(interval: int) -> None:
 
 def _run_maintenance() -> None:
     from src.auto_pipeline import update_pipeline
+    from src.daily_intel import delete_old_posts, generate_daily_posts
     from src import state
     from config import PipelineStatus
 
@@ -126,3 +127,13 @@ def _run_maintenance() -> None:
     except Exception as exc:
         state.add_log("scheduler", "error", str(exc))
         logger.error(f"[scheduler] Maintenance update failed: {exc}")
+
+    # ── Daily Intel generation ────────────────────────────────────────────────
+    try:
+        ids = generate_daily_posts(scope="last_30_days", force=False)
+        if ids:
+            state.add_log("scheduler", "success", f"Daily intel: generated {len(ids)} post(s)")
+            logger.info(f"[scheduler] Daily intel: {len(ids)} post(s) generated")
+        delete_old_posts(keep_days=30)
+    except Exception as exc:
+        logger.warning(f"[scheduler] Daily intel generation failed: {exc}")
